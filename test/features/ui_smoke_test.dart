@@ -12,6 +12,7 @@ import 'package:pfe_test/features/party/presentation/screens/party_quiz_screen.d
 import 'package:pfe_test/features/party/presentation/screens/party_results_screen.dart';
 import 'package:pfe_test/features/profile/presentation/screens/profile_screen.dart';
 import 'package:pfe_test/features/profile/presentation/widgets/badge_unlocked_toast.dart';
+import 'package:pfe_test/features/splash/presentation/screens/splash_screen.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/fake_party_repository.dart';
@@ -83,6 +84,13 @@ void main() {
         await tester.tap(find.text('Progress'));
         await settle(tester);
         expect(find.text('100%'), findsOneWidget); // Bug Hunter
+        await unmount(tester);
+      });
+
+      testWidgets('splash intro plays without errors', (tester) async {
+        await pump(tester, const AnimatedCodingoSplashScreen());
+        await settle(tester, seconds: 1); // ~3 s in, just before it leaves
+        expect(find.text('LEARN • CODE • GROW'), findsOneWidget);
         await unmount(tester);
       });
 
