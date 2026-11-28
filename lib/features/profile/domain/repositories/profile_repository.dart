@@ -1,0 +1,38 @@
+import 'package:pfe_test/features/profile/domain/entities/user_progress.dart';
+
+abstract interface class ProfileRepository {
+  /// Loads the stored profile. Throws `NotFoundFailure` on first login.
+  /// [username] and [email] come from the account, not the profile row.
+  Future<UserProgress> getProfile({
+    required String userId,
+    required String username,
+    required String email,
+  });
+
+  Future<void> createInitialProfile({
+    required String userId,
+    required String username,
+  });
+
+  /// 1-based position in the experience leaderboard.
+  Future<int> getRank(String userId);
+
+  Future<void> updateTotalPoints(String userId, int totalPoints);
+  Future<void> updateExperience(String userId, int experience);
+  Future<void> updateTotalAIQuestions(String userId, int totalAIQuestions);
+  Future<void> updateMissionCount(String userId, int nbMissions);
+  Future<void> updateTotalFailures(String userId, int totalFailures);
+  Future<void> updateElo(String userId, int elo);
+  Future<void> updateBadges(
+    String userId, {
+    required Map<String, dynamic> badgesProgress,
+    required List<String> earnedBadges,
+  });
+  Future<void> updateProgrammingLanguage(String userId, String language);
+  Future<void> updateBio(String userId, String bio);
+  Future<void> updateAvatarAndBio(String userId,
+      {required String imageId, required String bio});
+
+  /// Uploads an image file and returns its storage id.
+  Future<String> uploadAvatar(String filePath);
+}

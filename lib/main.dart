@@ -1,52 +1,31 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
-import 'package:pfe_test/services/appwrite_service.dart';
-import 'package:pfe_test/services/Auth/auth_repository.dart';
-import 'package:pfe_test/services/Auth/auth_provider.dart';
-import 'package:pfe_test/services/Data/data_repository.dart';
-import 'package:pfe_test/services/Data/data_provider.dart';
-import 'package:pfe_test/services/Data/party_data_provider.dart';
-import 'package:pfe_test/theme/app_theme.dart';
-import 'package:pfe_test/views/onboarding/splash_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:pfe_test/core/theme/app_theme.dart';
+import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
+import 'package:pfe_test/features/party/presentation/providers/party_provider.dart';
+import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
+import 'package:pfe_test/features/settings/presentation/providers/feedback_provider.dart';
+import 'package:pfe_test/features/splash/presentation/screens/splash_screen.dart';
+import 'package:pfe_test/injection_container.dart';
+import 'package:provider/provider.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final AppwriteService appwriteService = AppwriteService();
+  initDependencies();
 
   runApp(
     MultiProvider(
       providers: [
-        Provider<AppwriteService>(create: (_) => appwriteService),
-        Provider<AuthRepository>(
-          create: (context) =>
-              AuthRepository(appwriteService: context.read<AppwriteService>()),
-        ),
-        Provider<DataRepository>(
-          create: (context) =>
-              DataRepository(appwriteService: context.read<AppwriteService>()),
-        ),
         ChangeNotifierProvider(create: (_) => ThemeManager()),
         ChangeNotifierProvider<AuthProvider>(
-          create: (context) =>
-              AuthProvider(authRepository: context.read<AuthRepository>())
-                ..init(),
-        ),
-        ChangeNotifierProvider<DataProvider>(
-          create: (context) => DataProvider(
-            dataRepository: context.read<DataRepository>(),
-            authProvider: context.read<AuthProvider>(),
-          ),
-        ),
-        ChangeNotifierProvider<PartyDataProvider>(
-          create: (context) => PartyDataProvider(
-            appwriteService: context.read<AppwriteService>(),
-            dataRepository: context.read<DataRepository>(),
-            authProvider: context.read<AuthProvider>(),
-            progress: context.read<DataProvider>().progress,
-          ),
-        ),
+            create: (_) => sl<AuthProvider>()..init()),
+        ChangeNotifierProvider<ProgressProvider>(
+            create: (_) => sl<ProgressProvider>()),
+        ChangeNotifierProvider<PartyProvider>(
+            create: (_) => sl<PartyProvider>()),
+        ChangeNotifierProvider<FeedbackProvider>(
+            create: (_) => sl<FeedbackProvider>()),
       ],
       child: const MyApp(),
     ),

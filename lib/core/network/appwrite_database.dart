@@ -1,0 +1,121 @@
+import 'dart:async';
+
+import 'package:appwrite/appwrite.dart';
+import 'package:appwrite/models.dart';
+import 'package:pfe_test/core/constants/appwrite_constants.dart';
+import 'package:pfe_test/core/network/appwrite_service.dart';
+
+/// Change reported by a realtime subscription.
+enum RealtimeChangeType { create, update, delete, unknown }
+
+/// One realtime event on a table row.
+class RealtimeRowEvent {
+  const RealtimeRowEvent(this.type, this.payload);
+
+  final RealtimeChangeType type;
+  final Map<String, dynamic> payload;
+}
+
+/// Thin wrapper around the Appwrite TablesDB API for the app's database.
+class AppwriteDatabase {
+  AppwriteDatabase(this._appwrite);
+
+  final AppwriteService _appwrite;
+
+  Future<RowList> getRows({required String tableId, List<String>? queries}) {
+    return _appwrite.databases.listRows(
+      databaseId: AppwriteConstants.databaseId,
+      tableId: tableId,
+      queries: queries,
+    );
+  }
+
+  Future<Row> getRow({
+    required String tableId,
+    required String rowId,
+    List<String>? queries,
+  }) {
+    return _appwrite.databases.getRow(
+      databaseId: AppwriteConstants.databaseId,
+      tableId: tableId,
+      rowId: rowId,
+      queries: queries,
+    );
+  }
+
+  Future<Row> createRow({
+    required String tableId,
+    required Map<String, dynamic> data,
+    String? rowId,
+  }) {
+    return _appwrite.databases.createRow(
+      databaseId: AppwriteConstants.databaseId,
+      tableId: tableId,
+      rowId: rowId ?? ID.unique(),
+      data: data,
+    );
+  }
+
+  Future<Row> updateRow({
+    required String tableId,
+    required String rowId,
+    required Map<String, dynamic> data,
+  }) {
+    return _appwrite.databases.updateRow(
+      databaseId: AppwriteConstants.databaseId,
+      tableId: tableId,
+      rowId: rowId,
+      data: data,
+    );
+  }
+
+  Future<void> deleteRow({required String tableId, required String rowId}) {
+    return _appwrite.databases.deleteRow(
+      databaseId: AppwriteConstants.databaseId,
+      tableId: tableId,
+      rowId: rowId,
+    );
+  }
+
+  /// Streams realtime events for rows of [tableId] (or a single [rowId]).
+  /// The underlying subscription is closed when the stream is cancelled.
+  Stream<RealtimeRowEvent> watchRows({
+    required String tableId,
+    String? rowId,
+    List<String> queries = const [],
+  }) {
+    late RealtimeSubscription subscription;
+    late StreamController<RealtimeRowEvent> controller;
+    controller = StreamController<RealtimeRowEvent>(
+      onListen: () {
+        final table =
+            Channel.tablesdb(AppwriteConstants.databaseId).table(tableId);
+        subscription = _appwrite.realtime.subscribe(
+          [rowId == null ? table.row() : table.row(rowId)],
+          queries: queries,
+        );
+        subscription.stream.listen(
+          (message) => controller.add(
+            RealtimeRowEvent(_changeType(message.events), message.payload),
+          ),
+          onError: controller.addError,
+        );
+      },
+      onCancel: () => subscription.close(),
+    );
+    return controller.stream;
+  }
+
+  static RealtimeChangeType _changeType(List<String> events) {
+    if (events.any((e) => e.contains('create'))) {
+      return RealtimeChangeType.create;
+    }
+    if (events.any((e) => e.contains('update'))) {
+      return RealtimeChangeType.update;
+    }
+    if (events.any((e) => e.contains('delete'))) {
+      return RealtimeChangeType.delete;
+    }
+    return RealtimeChangeType.unknown;
+  }
+}
