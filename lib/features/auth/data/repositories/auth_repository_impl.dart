@@ -1,16 +1,12 @@
 import 'package:appwrite/appwrite.dart';
 import 'package:flutter/foundation.dart';
-<<<<<<< HEAD
 import 'package:pfe_test/core/cache/cache_manager.dart';
-=======
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 import 'package:pfe_test/core/error/appwrite_error_mapper.dart';
 import 'package:pfe_test/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:pfe_test/features/auth/domain/entities/app_user.dart';
 import 'package:pfe_test/features/auth/domain/repositories/auth_repository.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
-<<<<<<< HEAD
   AuthRepositoryImpl(this._remote, [this._cache]);
 
   final AuthRemoteDataSource _remote;
@@ -48,14 +44,6 @@ class AuthRepositoryImpl implements AuthRepository {
       }
     });
   }
-=======
-  AuthRepositoryImpl(this._remote);
-
-  final AuthRemoteDataSource _remote;
-
-  @override
-  Future<AppUser?> getCurrentUser() => guardAppwrite(_remote.getCurrentUser);
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 
   @override
   Future<void> signIn({required String email, required String password}) {
@@ -87,7 +75,6 @@ class AuthRepositoryImpl implements AuthRepository {
       guardAppwrite(_remote.createOAuthGoogleSession);
 
   @override
-<<<<<<< HEAD
   Future<void> signOut() async {
     try {
       await guardAppwrite(_remote.deleteCurrentSession);
@@ -96,7 +83,4 @@ class AuthRepositoryImpl implements AuthRepository {
       await _cache?.clear();
     }
   }
-=======
-  Future<void> signOut() => guardAppwrite(_remote.deleteCurrentSession);
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 }

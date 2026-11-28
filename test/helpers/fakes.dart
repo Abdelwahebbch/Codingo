@@ -78,12 +78,8 @@ class FakeProfileRepository implements ProfileRepository {
           required List<String> earnedBadges}) async =>
       writes['earnedBadges'] = List<String>.of(earnedBadges);
   @override
-<<<<<<< HEAD
   Future<void> updateProgrammingLanguage(
           String userId, String language) async =>
-=======
-  Future<void> updateProgrammingLanguage(String userId, String language) async =>
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
       writes['progLanguage'] = language;
   @override
   Future<void> updateBio(String userId, String bio) async =>
@@ -146,12 +142,7 @@ class FakeGoalsRepository implements GoalsRepository {
   Future<void> updateEducationPeriod(
       String userId, DateTime? startDate, DateTime? endDate) async {}
   @override
-<<<<<<< HEAD
   Future<void> updateRate(String userId, double rate) async => savedRate = rate;
-=======
-  Future<void> updateRate(String userId, double rate) async =>
-      savedRate = rate;
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 }
 
 class FakeLearningPathRepository implements LearningPathRepository {

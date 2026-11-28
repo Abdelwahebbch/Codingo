@@ -5,12 +5,8 @@ import 'package:pfe_test/features/party/domain/usecases/party_usecases.dart';
 import '../../helpers/fake_party_repository.dart';
 
 const host = PartyPlayer(userId: 'host-user-id', username: 'Host', imageId: '');
-<<<<<<< HEAD
 const guest =
     PartyPlayer(userId: 'guest-user-id', username: 'Guest', imageId: '');
-=======
-const guest = PartyPlayer(userId: 'guest-user-id', username: 'Guest', imageId: '');
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 
 void main() {
   late FakePartyRepository repo;
@@ -111,7 +107,6 @@ void main() {
 
     test('removes members missing from the local list', () async {
       // Joined on another device moments ago; not in `party.members` yet.
-<<<<<<< HEAD
       repo.seedMember(
           party.partyId,
           PartyMember(
@@ -119,21 +114,13 @@ void main() {
               username: 'Late',
               imageId: '',
               joinedAt: DateTime(2026)));
-=======
-      repo.seedMember(party.partyId,
-          PartyMember(userId: 'late', username: 'Late', imageId: '', joinedAt: DateTime(2026)));
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
       await leave()(LeavePartyParams(userId: host.userId, party: party));
       expect(repo.memberRows, isEmpty);
     });
 
     test('closing a previously hosted party by id', () async {
-<<<<<<< HEAD
       await leave()(
           LeavePartyParams(userId: host.userId, partyId: party.partyId));
-=======
-      await leave()(LeavePartyParams(userId: host.userId, partyId: party.partyId));
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
       expect(repo.parties, isEmpty);
       expect(repo.memberRows.containsKey(host.userId), isFalse);
     });
@@ -149,12 +136,7 @@ void main() {
   });
 
   group('LoadParty', () {
-<<<<<<< HEAD
     test('returns the party with its members and the own membership', () async {
-=======
-    test('returns the party with its members and the own membership',
-        () async {
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
       final created = (await create()).party;
       final session = await LoadParty(repo)(
           LoadPartyParams(partyId: created.partyId, userId: host.userId));
