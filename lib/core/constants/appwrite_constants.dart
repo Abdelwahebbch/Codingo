@@ -5,6 +5,11 @@ abstract final class AppwriteConstants {
   static const String databaseId = '6972adad002e2ba515f2';
   static const String avatarsBucketId = '69891b1d0012c9a7e862';
   static const String pushProviderId = '699bf106002c3fc1716f';
+
+  /// Public view URL of an uploaded avatar.
+  static String avatarUrl(String fileId) =>
+      '$endpoint/storage/buckets/$avatarsBucketId/files/$fileId/view'
+      '?project=$projectId&mode=admin';
 }
 
 /// Table identifiers in the Appwrite database.

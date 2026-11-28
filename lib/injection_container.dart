@@ -146,6 +146,7 @@ void _useCases() {
     ..registerLazySingleton(() => GetPartyQuizzes(sl()))
     ..registerLazySingleton(() => RequestPartyQuizzes(sl()))
     ..registerLazySingleton(() => SubmitPartyResults(sl()))
+    ..registerLazySingleton(() => ResetPartyResults(sl()))
     ..registerLazySingleton(() => GetPartyMembers(sl()))
     ..registerLazySingleton(() => SavePartyHistory(sl()))
     ..registerLazySingleton(() => GetPublicParties(sl()))
@@ -185,7 +186,7 @@ void _providers() {
         ))
     ..registerLazySingleton(() => PartyProvider(
           authProvider: sl(),
-          progressProvider: sl(),
+          currentProgress: () => sl<ProgressProvider>().progress,
           findHostedParty: sl(),
           createParty: sl(),
           leaveCurrentMembership: sl(),
@@ -199,6 +200,7 @@ void _providers() {
           getPartyQuizzes: sl(),
           requestPartyQuizzes: sl(),
           submitPartyResults: sl(),
+          resetPartyResults: sl(),
           getPartyMembers: sl(),
           savePartyHistory: sl(),
           getPublicParties: sl(),

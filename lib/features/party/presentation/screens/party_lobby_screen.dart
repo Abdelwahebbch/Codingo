@@ -9,6 +9,7 @@ import 'package:pfe_test/features/party/presentation/providers/party_provider.da
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'package:provider/provider.dart';
+import 'package:pfe_test/features/party/presentation/utils/party_ui.dart';
 import 'party_quiz_screen.dart';
 
 class PartyLobbyScreen extends StatefulWidget {
@@ -19,138 +20,175 @@ class PartyLobbyScreen extends StatefulWidget {
 }
 
 class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
-  late Party _party;
-  late final PartyProvider authService;
-  bool _isReady = false;
-  bool isStarting = false;
-  bool lastStats = false;
-  StreamSubscription<EntityChange<Party>>? subscription;
-  StreamSubscription<EntityChange<PartyMember>>? subscription1;
-  @override
-  void dispose() {
-    subscription?.cancel();
-    subscription1?.cancel();
-    super.dispose();
-  }
+  late final PartyProvider _provider;
+  bool _isStarting = false;
+
+  /// Last `isStarted` value seen on the party row.
+  bool _lastStarted = false;
+  bool _inGame = false;
+  StreamSubscription<EntityChange<Party>>? _partySubscription;
+  StreamSubscription<EntityChange<PartyMember>>? _membersSubscription;
+
+  Party get _party => _provider.party;
 
   @override
   void initState() {
     super.initState();
-    authService = Provider.of<PartyProvider>(context, listen: false);
-    _party = authService.party;
-
-    subscription = authService.watchParty().listen((change) async {
-      final bool isStarted = change.entity.isStarted;
-      if (isStarted && lastStats != isStarted) {
-        List<PartyQuizQuestion> quizs = await getQuiz();
-        if (quizs.isNotEmpty) {
-          authService.changeIsStartedLocaly();
-          lastStats = isStarted;
-          if (!mounted) return;
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => PartyQuizScreen(questions: quizs),
-            ),
-          );
-        } else {
-          await authService.partyPlayAgain();
-          if (_party.hostId == authService.authProvider.currentUser!.id &&
-              mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                    'Oops! Something went wrong while preparing your quiz. Please try again or later.'),
-              ),
-            );
-          }
-        }
-      }
-      if (!isStarted && lastStats != isStarted) {
-        authService.changeIsStartedLocaly();
-        lastStats = isStarted;
-        if (!mounted) return;
-        Navigator.pop(context);
-      }
-    });
-
-    subscription1 = authService.watchMembers().listen((change) {
-      final PartyMember member = change.entity;
-      switch (change.type) {
-        case ChangeType.create:
-          if (!mounted) return;
-          setState(() {
-            authService.addMember(member);
-          });
-        case ChangeType.delete:
-          bool isHost =
-              _party.hostId == authService.authProvider.currentUser!.id;
-          if (!mounted) return;
-
-          setState(() {
-            authService.deleteMemberFromLocal(member.userId);
-          });
-          if ((!isHost && member.userId == _party.hostId) ||
-              member.userId == authService.authProvider.currentUser!.id) {
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(builder: (context) => const DashboardScreen()),
-              (route) => false,
-            );
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: member.userId == _party.hostId
-                    ? const Text('The owner just close the party')
-                    : const Text('The owner just kicked you from the party'),
-              ),
-            );
-          }
-        case ChangeType.update:
-          for (int i = 0; i < _party.members.length; i++) {
-            if (member.userId == _party.members[i].userId) {
-              if (!mounted) return;
-              setState(() {
-                authService.toggleReadyLocaly(i, member.isReady);
-              });
-            }
-          }
-        case ChangeType.unknown:
-          break;
-      }
-    });
+    _provider = Provider.of<PartyProvider>(context, listen: false);
+    _partySubscription = _provider.watchParty().listen(_onPartyChange);
+    _membersSubscription = _provider.watchMembers().listen(_onMemberChange);
+    // Players who joined before the subscriptions opened would be missed.
+    _provider.refreshMembers().catchError(
+        (Object e) => debugPrint('PartyLobby - refresh failed: $e'));
   }
 
-  Future<List<PartyQuizQuestion>> getQuiz() => authService.getQuiz();
+  @override
+  void dispose() {
+    _cancelSubscriptions();
+    super.dispose();
+  }
 
-  Future<void> deleteAllMembers() async {
-    final authService = Provider.of<PartyProvider>(context, listen: false);
-    await authService.deleteAllMembers();
+  void _cancelSubscriptions() {
+    _partySubscription?.cancel();
+    _membersSubscription?.cancel();
+    _partySubscription = null;
+    _membersSubscription = null;
+  }
+
+  Future<void> _onPartyChange(EntityChange<Party> change) async {
+    if (change.type == ChangeType.delete) {
+      if (!_provider.isLeaving && mounted) {
+        _cancelSubscriptions();
+        _goHome('The owner just closed the party');
+      }
+      return;
+    }
+    final isStarted = change.entity.isStarted;
+    if (isStarted == _lastStarted) return;
+    _lastStarted = isStarted;
+    _provider.setStartedLocally(isStarted);
+
+    if (isStarted) {
+      await _enterGame();
+    } else if (_inGame && mounted) {
+      // Host chose "Play again": return from the results to the lobby.
+      Navigator.popUntil(
+          context, (route) => route == _lobbyRoute || route.isFirst);
+      _inGame = false;
+    }
+  }
+
+  /// This screen's route, used to pop the quiz/results back to it.
+  ModalRoute<dynamic>? _lobbyRoute;
+
+  Future<void> _enterGame() async {
+    List<PartyQuizQuestion> questions;
+    try {
+      questions = await _provider.getQuiz();
+    } catch (e) {
+      debugPrint('PartyLobby - could not load questions: $e');
+      questions = const [];
+    }
+    if (questions.isEmpty) {
+      // Generation failed: reset so the host can try again.
+      if (_provider.isHost) {
+        await _provider.partyPlayAgain().catchError((Object _) {});
+        if (mounted) {
+          _showSnack('Oops! Something went wrong while preparing your quiz. '
+              'Please try again or later.');
+        }
+      }
+      return;
+    }
+    if (!mounted) return;
+    _inGame = true;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+          builder: (context) => PartyQuizScreen(questions: questions)),
+    );
+  }
+
+  void _onMemberChange(EntityChange<PartyMember> change) {
+    if (!mounted) return;
+    final member = change.entity;
+    switch (change.type) {
+      case ChangeType.create:
+        _provider.addMember(member);
+      case ChangeType.update:
+        _provider.updateMemberReady(member.userId, member.isReady);
+      case ChangeType.delete:
+        _provider.deleteMemberFromLocal(member.userId);
+        // Our own deletion is expected when we leave voluntarily.
+        if (_provider.isLeaving) return;
+        final hostLeft = !_provider.isHost && member.userId == _party.hostId;
+        final kicked = member.userId == _provider.currentUserId;
+        if (hostLeft || kicked) {
+          _cancelSubscriptions();
+          _goHome(hostLeft
+              ? 'The owner just closed the party'
+              : 'The owner just kicked you from the party');
+        }
+      case ChangeType.unknown:
+        break;
+    }
+  }
+
+  void _goHome([String? message]) {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (context) => const DashboardScreen()),
+      (route) => false,
+    );
+    if (message != null) _showSnack(message);
+  }
+
+  void _showSnack(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _leave() async {
+    _cancelSubscriptions();
+    try {
+      await _provider.leaveLobby(null);
+    } catch (e) {
+      debugPrint('PartyLobby - leave failed: $e');
+    }
+    if (!mounted) return;
+    _goHome();
   }
 
   Future<void> _toggleReady() async {
-    final authService = Provider.of<PartyProvider>(context, listen: false);
-    await authService.toggleReady();
-    setState(() {
-      _isReady = !_isReady;
-    });
+    try {
+      await _provider.toggleReady();
+    } catch (e) {
+      if (mounted) _showSnack('Could not update your status. Try again.');
+    }
   }
 
-  void _startGame() async {
-    if (_party.canStart) {
-      setState(() {
-        isStarting = true;
-      });
-      await authService.requestQuizzes();
-      setState(() {
-        isStarting = false;
-      });
-      await authService.startParty();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('All players must be ready to start'),
-        ),
-      );
+  Future<void> _kick(String userId) async {
+    try {
+      await _provider.kickMember(userId);
+    } catch (e) {
+      if (mounted) _showSnack('Could not remove this player.');
+    }
+  }
+
+  Future<void> _startGame() async {
+    if (!_party.canStart) {
+      _showSnack('All players must be ready to start');
+      return;
+    }
+    setState(() => _isStarting = true);
+    try {
+      await _provider.requestQuizzes();
+      await _provider.startParty();
+    } catch (e) {
+      debugPrint('PartyLobby - start failed: $e');
+      if (mounted) _showSnack('Could not start the game. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isStarting = false);
     }
   }
 
@@ -167,8 +205,10 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final authService = Provider.of<PartyProvider>(context, listen: false);
-    _isReady = authService.partyMember.isReady;
+    final authService = context.watch<PartyProvider>();
+    _lobbyRoute ??= ModalRoute.of(context);
+    final isReady = authService.partyMember.isReady;
+    final isHostUser = authService.isHost;
     final themeManager = Provider.of<ThemeManager>(context, listen: true);
     final isDark = themeManager.themeMode == ThemeMode.dark;
     return SafeArea(
@@ -208,18 +248,7 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
                               color: Colors.white,
                               size: 25,
                             ),
-                            onPressed: () async {
-                              subscription?.cancel();
-                              subscription1?.cancel();
-                              await authService.leaveLobby(null);
-                              Navigator.pushAndRemoveUntil(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (context) =>
-                                        const DashboardScreen()),
-                                (route) => false,
-                              );
-                            },
+                            onPressed: _leave,
                           ),
 
                           const SizedBox(width: 20),
@@ -387,7 +416,7 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
                                                 .primaryColor
                                                 .withValues(alpha: 0.2),
                                             child: Text(
-                                              member.username[0].toUpperCase(),
+                                              initialOf(member.username),
                                             ),
                                           ),
                                           const SizedBox(width: 12),
@@ -492,9 +521,7 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
                                           const SizedBox(
                                             width: 10,
                                           ),
-                                          if (authService.authProvider
-                                                      .currentUser!.id ==
-                                                  _party.hostId &&
+                                          if (isHostUser &&
                                               member.userId != _party.hostId)
                                             Container(
                                                 decoration: BoxDecoration(
@@ -503,11 +530,8 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
                                                       BorderRadius.circular(8),
                                                 ),
                                                 child: IconButton(
-                                                    onPressed: () async {
-                                                      await authService
-                                                          .kickMember(
-                                                              member.userId);
-                                                    },
+                                                    onPressed: () =>
+                                                        _kick(member.userId),
                                                     icon: const Icon(
                                                       Icons.logout,
                                                       size: 20,
@@ -535,13 +559,13 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
                         onPressed: _toggleReady,
                         style: ElevatedButton.styleFrom(
                           backgroundColor:
-                              _isReady ? Colors.green : AppTheme.primaryColor,
+                              isReady ? Colors.green : AppTheme.primaryColor,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
                         child: Text(
-                          _isReady ? '✓ Ready' : 'Mark as Ready',
+                          isReady ? '✓ Ready' : 'Mark as Ready',
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             color: Colors.white,
@@ -550,21 +574,20 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    if (_party.hostId ==
-                        authService.authProvider.currentUser!
-                            .id) 
+                    if (isHostUser)
                       SizedBox(
                         width: double.infinity,
                         height: 48,
                         child: ElevatedButton(
-                          onPressed: _party.canStart ? _startGame : null,
+                          onPressed:
+                              _party.canStart && !_isStarting ? _startGame : null,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.accentColor,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          child: isStarting
+                          child: _isStarting
                               ? const SizedBox(
                                   height: 20,
                                   width: 20,

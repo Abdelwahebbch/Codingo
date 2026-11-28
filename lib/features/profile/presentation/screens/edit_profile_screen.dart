@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/material.dart';
+import 'package:pfe_test/core/constants/appwrite_constants.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:pfe_test/features/onboarding/domain/entities/onboarding_question.dart';
 import 'package:pfe_test/features/onboarding/domain/usecases/onboarding_usecases.dart';
@@ -65,7 +66,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       userGoalsValues.add(element.toString());
     }
     userGoalsKeys = authService.userGoals!.keys.toList();
-    print(userGoalsValues);
   }
 
   void builAlert(context) {
@@ -94,7 +94,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    print(nextQuestionOptions?.length);
     final themeManager = Provider.of<ThemeManager>(context);
     final isDark = themeManager.themeMode == ThemeMode.dark;
     final authService = Provider.of<ProgressProvider>(context, listen: false);
@@ -105,7 +104,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       isDataBasePickedPath = false;
     } else if (dataBasePickedPath.isNotEmpty) {
       dataBaseImage = NetworkImage(
-          'https://fra.cloud.appwrite.io/v1/storage/buckets/69891b1d0012c9a7e862/files/$dataBasePickedPath/view?project=697295e70021593c3438&mode=admin');
+          AppwriteConstants.avatarUrl(dataBasePickedPath));
       icon = null;
       isDataBasePickedPath = true;
       isPickedPath = false;
@@ -138,32 +137,34 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ],
                         );
                       });
-                } else if (newUserGoalsKeys.isNotEmpty) {
+                } else {
                   builAlert(context);
-                  Map<String, String> data = {};
-                  for (int i = 0; i < newUserGoalsKeys.length; i++) {
-                    data.addAll({newUserGoalsKeys[i]: newUserGoalsValues[i]});
+                  final navigator = Navigator.of(context);
+                  final messenger = ScaffoldMessenger.of(context);
+                  try {
+                    if (newUserGoalsKeys.isNotEmpty) {
+                      final data = {
+                        for (int i = 0; i < newUserGoalsKeys.length; i++)
+                          newUserGoalsKeys[i]: newUserGoalsValues[i]
+                      };
+                      await authService.updateUserGoals(data);
+                      await authService.fixEducationTime(startDate, endDate);
+                    }
+                    await authService.updateProfile(pickedPath,
+                        _userNameController.text, _bioController.text);
+                    if (language != null) {
+                      await authService.updateLanguageSelected(language!);
+                    }
+                    navigator
+                      ..pop() // progress dialog
+                      ..pop(); // this screen
+                  } catch (e) {
+                    debugPrint('EditProfile - save failed: $e');
+                    navigator.pop(); // progress dialog
+                    messenger.showSnackBar(const SnackBar(
+                        content: Text(
+                            'Could not save your changes. Please try again.')));
                   }
-                  await authService.updateUserGoals(data);
-                  await authService.fixEducationTime(startDate, endDate);
-                  await authService.updateProfile(pickedPath,
-                      _userNameController.text, _bioController.text);
-                  if (language != null) {
-                    await authService.updateLanguageSelected("JavaScript");
-                  }
-                  //it handle in appservice function to not make tow function
-                  // ignore: use_build_context_synchronously
-                  Navigator.pop(context);
-                  Navigator.pop(context);
-                } else if (newUserGoalsKeys.isEmpty) {
-                  builAlert(context);
-                  await authService.updateProfile(pickedPath,
-                      _userNameController.text, _bioController.text);
-                  // ignore: use_build_context_synchronously
-                  Navigator.pop(context);
-                  //it handle in appservice function to not make tow function
-                  // ignore: use_build_context_synchronously
-                  Navigator.pop(context);
                 }
               },
               child: const Text("SAVE",
@@ -351,7 +352,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   if (questions[i].id == nextQuestionId) {
                                     nextQuestionOptions = questions[i].options;
                                     nextQestionQuestion = questions[i].question;
-                                    print(nextQuestionOptions?.length);
                                   }
                                 }
                               } else {

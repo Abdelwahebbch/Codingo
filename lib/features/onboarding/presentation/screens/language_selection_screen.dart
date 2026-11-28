@@ -145,11 +145,25 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                             setState(() {
                               isLoading = true;
                             });
-                            await authService
-                                .updateLanguageSelected(selectedLanguage!);
-                            await authService.completeOnboarding(widget.answers,
-                                widget.startDate, widget.endDate);
-                            await authService.getUserInfo();
+                            try {
+                              await authService
+                                  .updateLanguageSelected(selectedLanguage!);
+                              await authService.completeOnboarding(
+                                  widget.answers,
+                                  widget.startDate,
+                                  widget.endDate);
+                              await authService.getUserInfo();
+                            } catch (e) {
+                              debugPrint('LanguageSelection - error: $e');
+                              if (!context.mounted) return;
+                              setState(() => isLoading = false);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          'Something went wrong. Please try again.')));
+                              return;
+                            }
+                            if (!context.mounted) return;
                             Navigator.pushReplacement(
                                 context,
                                 MaterialPageRoute(
@@ -161,7 +175,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                     ),
                     child: isLoading
                         ? const Center(
-                            child: const SizedBox(
+                            child: SizedBox(
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(

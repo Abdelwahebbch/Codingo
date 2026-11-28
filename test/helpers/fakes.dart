@@ -52,7 +52,7 @@ class FakeProfileRepository implements ProfileRepository {
       createdInitialProfile = true;
 
   @override
-  Future<int> getRank(String userId) async => rank;
+  Future<int> getRank(int experience) async => rank;
 
   @override
   Future<void> updateTotalPoints(String userId, int totalPoints) async =>

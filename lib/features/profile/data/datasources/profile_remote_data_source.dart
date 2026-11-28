@@ -21,13 +21,16 @@ class ProfileRemoteDataSource {
     await _db.updateRow(tableId: Tables.userProfiles, rowId: userId, data: data);
   }
 
-  /// Profile ids ordered by experience, highest first.
-  Future<List<String>> getLeaderboardIds() async {
+  /// Number of profiles with more than [experience] XP.
+  Future<int> countProfilesAbove(int experience) async {
     final rows = await _db.getRows(
       tableId: Tables.userProfiles,
-      queries: [Query.orderDesc('experience')],
+      queries: [
+        Query.greaterThan('experience', experience),
+        Query.limit(1),
+      ],
     );
-    return rows.rows.map((r) => r.$id).toList();
+    return rows.total;
   }
 
   Future<String> uploadAvatar(String filePath) async {

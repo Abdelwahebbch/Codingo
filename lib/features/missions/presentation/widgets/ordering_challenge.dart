@@ -35,9 +35,9 @@ class _OrderingChallengeState extends State<OrderingChallenge> {
     return ReorderableListView(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      onReorder: (oldIndex, newIndex) {
+      // onReorderItem already adjusts newIndex for the removed item.
+      onReorderItem: (oldIndex, newIndex) {
         setState(() {
-          if (newIndex > oldIndex) newIndex -= 1;
           final item = _currentOrder.removeAt(oldIndex);
           _currentOrder.insert(newIndex, item);
           widget.onOrderChanged(_currentOrder);

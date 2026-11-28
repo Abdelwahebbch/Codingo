@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pfe_test/core/constants/appwrite_constants.dart';
 import 'package:pfe_test/features/missions/domain/entities/mission.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
 import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
@@ -281,7 +282,7 @@ class DashboardHomeState extends State<DashboardHome> {
     final user = dataService.progress;
     final String userImage = dataService.progress.imageId;
     NetworkImage dataBaseImage = NetworkImage(
-        'https://fra.cloud.appwrite.io/v1/storage/buckets/69891b1d0012c9a7e862/files/$userImage/view?project=697295e70021593c3438&mode=admin');
+        AppwriteConstants.avatarUrl(userImage));
 
     return SafeArea(
       child: Scaffold(
@@ -290,6 +291,7 @@ class DashboardHomeState extends State<DashboardHome> {
             try {
               await dataService.getUserInfo();
             } catch (e) {
+              if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text("No Internet connection !")));
             }
