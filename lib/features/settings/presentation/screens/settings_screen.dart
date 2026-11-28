@@ -1,194 +1,264 @@
 import 'package:flutter/material.dart';
+import 'package:pfe_test/core/constants/appwrite_constants.dart';
+import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
+import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
+import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
-import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
 import 'package:pfe_test/features/auth/presentation/screens/login_screen.dart';
+import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
+import 'package:pfe_test/features/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:pfe_test/features/settings/presentation/screens/edit_prog_lang_screen.dart';
 import 'package:provider/provider.dart';
-import 'package:pfe_test/core/theme/app_theme.dart';
-import 'package:pfe_test/features/profile/presentation/screens/edit_profile_screen.dart';
+
 import 'support_screens.dart';
 
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
+  void _push(BuildContext context, Widget screen) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
-class _SettingsScreenState extends State<SettingsScreen> {
-  final bool _notificationsEnabled = true;
+  Future<void> _logout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.logout_rounded, color: AppTheme.errorColor),
+        title: const Text('Log out?'),
+        content: const Text('You can sign back in at any time.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.errorColor),
+            child: const Text('Log out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final auth = context.read<AuthProvider>();
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
+    await auth.signOut();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final authService = Provider.of<ProgressProvider>(context, listen: true);
-    final auth = Provider.of<AuthProvider>(context, listen: true);
-    final themeManager = Provider.of<ThemeManager>(context, listen: true);
-
+    final progress = context.watch<ProgressProvider>().progress;
+    final user = context.watch<AuthProvider>().currentUser;
+    final themeManager = context.watch<ThemeManager>();
     final isDark = themeManager.themeMode == ThemeMode.dark;
+    var i = 0;
+    Widget step(Widget child) =>
+        FadeSlideIn.staggered(index: i++, child: child);
+
     return SafeArea(
-      child: Scaffold(
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const SizedBox(
-              height: 40,
-            ),
-            Text(
-              "Settings",
-              style: TextStyle(
-                  color: isDark ? Colors.white : Colors.black87,
-                  fontSize: 21,
-                  fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(
-              height: 16,
-            ),
-            _buildSectionHeader("Account"),
-            _buildSettingTile(
-              icon: Icons.person_outline,
-              title: "Edit Profile",
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (context) => const EditProfileScreen()),
-                );
-              },
-            ),
-            _buildSettingTile(
-              icon: Icons.language,
-              title: "Change Learning Language",
-              subtitle: "Current: ${authService.progress.progLanguage}",
-              onTap: () {
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (context) => const EditProgLangScreen()));
-              },
-            ),
-            const SizedBox(height: 24),
-            _buildSectionHeader("Preferences"),
-            SwitchListTile(
-              title: const Text("Push Notifications"),
-              subtitle: const Text("Get mission reminders"),
-              value: _notificationsEnabled,
-              activeTrackColor: AppTheme.primaryColor,
-              onChanged: (val) {
-
-                showDialog(
-                    context: context,
-                    builder: (context) {
-                      return AlertDialog(
-                        title: Text(
-                          "Coming Soon",
+      bottom: false,
+      child: ListView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+        children: [
+          step(Text('Settings', style: context.theme.textTheme.headlineMedium)),
+          const SizedBox(height: 20),
+          step(AppCard(
+            gradient: AppTheme.brandGradient,
+            glowColor: AppTheme.primaryColor,
+            onTap: () => _push(context, const EditProfileScreen()),
+            child: Row(
+              children: [
+                GradientAvatar(
+                  imageUrl: progress.imageId.isEmpty
+                      ? null
+                      : AppwriteConstants.avatarUrl(progress.imageId),
+                  radius: 26,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(user?.name ?? 'Guest',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800)),
+                      Text(user?.email ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: isDark ? Colors.white : Colors.black87),
-                        ),
-                        content: const Text(
-                            "This feature is not yet available. It will be released in a future update."),
-                      );
-                    });
-              },
+                              color: Colors.white.withValues(alpha: 0.8))),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.edit_rounded, color: Colors.white),
+              ],
             ),
-            SwitchListTile(
-              title: const Text("Dark Mode"),
-              value: isDark,
-              activeTrackColor: AppTheme.primaryColor,
-              onChanged: (val) => themeManager.toggleTheme(val),
+          )),
+          const SizedBox(height: 24),
+          step(const _SectionLabel('ACCOUNT')),
+          step(_Group(children: [
+            _SettingTile(
+              icon: Icons.person_outline_rounded,
+              color: AppTheme.primaryColor,
+              title: 'Edit profile',
+              onTap: () => _push(context, const EditProfileScreen()),
             ),
-            const SizedBox(height: 24),
-            _buildSectionHeader("Support"),
-            _buildSettingTile(
-              icon: Icons.help_outline,
-              title: "Help Center",
-              onTap: () {
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (context) => const HelpCenterScreen()));
-              },
+            _SettingTile(
+              icon: Icons.code_rounded,
+              color: AppTheme.accentColor,
+              title: 'Learning language',
+              subtitle: progress.progLanguage,
+              onTap: () => _push(context, const EditProgLangScreen()),
             ),
-            _buildSettingTile(
-              icon: Icons.privacy_tip_outlined,
-              title: "Privacy Policy",
-              onTap: () {
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (context) => const PrivacyPolicyScreen()));
-              },
-            ),
-            _buildSectionHeader("Feedback"),
-            _buildSettingTile(
-              icon: Icons.feedback_outlined,
-              title: "Share your feedback with us !",
-              onTap: () {
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (context) => const FeedbackBox()));
-              },
-            ),
-            const SizedBox(height: 40),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  (route) => false,
-                );
-                await auth.signOut();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red.withValues(alpha: 0.8),
+          ])),
+          step(const _SectionLabel('PREFERENCES')),
+          step(_Group(children: [
+            _SettingTile(
+              icon: Icons.notifications_none_rounded,
+              color: AppTheme.warningColor,
+              title: 'Push notifications',
+              subtitle: 'Get mission reminders',
+              trailing: Switch(
+                value: true,
+                onChanged: (_) => showDialog(
+                  context: context,
+                  builder: (_) => const AlertDialog(
+                    icon: Icon(Icons.construction_rounded),
+                    title: Text('Coming soon'),
+                    content: Text(
+                        'This feature is not yet available. It will be released in a future update.'),
+                  ),
+                ),
               ),
-              child: const Text("LOGOUT"),
             ),
-            const SizedBox(height: 20),
-            const Center(
-              child: Text("Version 2.0.0",
-                  style: TextStyle(color: Colors.grey, fontSize: 12)),
+            _SettingTile(
+              icon: isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+              color: const Color(0xFFA855F7),
+              title: 'Dark mode',
+              onTap: () => themeManager.toggleTheme(!isDark),
+              trailing: Switch(
+                value: isDark,
+                onChanged: themeManager.toggleTheme,
+              ),
             ),
-          ],
-        ),
+          ])),
+          step(const _SectionLabel('SUPPORT')),
+          step(_Group(children: [
+            _SettingTile(
+              icon: Icons.help_outline_rounded,
+              color: const Color(0xFF3B82F6),
+              title: 'Help center',
+              onTap: () => _push(context, const HelpCenterScreen()),
+            ),
+            _SettingTile(
+              icon: Icons.privacy_tip_outlined,
+              color: const Color(0xFF14B8A6),
+              title: 'Privacy policy',
+              onTap: () => _push(context, const PrivacyPolicyScreen()),
+            ),
+            _SettingTile(
+              icon: Icons.chat_bubble_outline_rounded,
+              color: const Color(0xFFEC4899),
+              title: 'Share your feedback',
+              onTap: () => _push(context, const FeedbackBox()),
+            ),
+          ])),
+          const SizedBox(height: 28),
+          step(OutlinedButton.icon(
+            onPressed: () => _logout(context),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppTheme.errorColor,
+              side:
+                  BorderSide(color: AppTheme.errorColor.withValues(alpha: 0.5)),
+            ),
+            icon: const Icon(Icons.logout_rounded),
+            label: const Text('LOG OUT'),
+          )),
+          const SizedBox(height: 16),
+          Center(
+            child:
+                Text('Version 2.3.2', style: context.theme.textTheme.bodySmall),
+          ),
+        ],
       ),
     );
   }
+}
 
-  Widget _buildSectionHeader(String title) {
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-      child: Text(
-        title,
-        style: const TextStyle(
-            color: AppTheme.accentColor,
-            fontWeight: FontWeight.bold,
-            fontSize: 12),
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      child: Text(text,
+          style: const TextStyle(
+              color: AppTheme.accentColor,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.4,
+              fontSize: 12)),
+    );
+  }
+}
+
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const Divider(indent: 64, endIndent: 16),
+            children[i],
+          ],
+        ],
       ),
     );
   }
+}
 
-  Widget _buildSettingTile(
-      {required IconData icon,
-      required String title,
-      String? subtitle,
-      required VoidCallback onTap}) {
-    final themeManager = Provider.of<ThemeManager>(context, listen: true);
-    final isDark = themeManager.themeMode == ThemeMode.dark;
+class _SettingTile extends StatelessWidget {
+  const _SettingTile({
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(
-        icon,
-        color: isDark ? Colors.white70 : Colors.black87,
-      ),
-      title: Text(title),
-      subtitle: subtitle != null
-          ? Text(subtitle, style: const TextStyle(color: Colors.grey))
-          : null,
-      trailing: Icon(
-        Icons.chevron_right,
-        size: 20,
-        color: isDark ? Colors.white : Colors.black87,
-      ),
       onTap: onTap,
+      leading: IconBadge(icon: icon, color: color, size: 38),
+      title: Text(title, style: context.theme.textTheme.titleMedium),
+      subtitle: subtitle == null
+          ? null
+          : Text(subtitle!, style: context.theme.textTheme.bodySmall),
+      trailing: trailing ??
+          Icon(Icons.chevron_right_rounded,
+              color: context.colors.onSurfaceVariant),
     );
   }
 }

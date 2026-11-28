@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:pfe_test/features/party/domain/entities/party.dart';
 import 'package:pfe_test/features/party/domain/entities/entity_change.dart';
 import 'package:pfe_test/features/party/presentation/providers/party_provider.dart';
+import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
+import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
+import 'package:pfe_test/features/party/presentation/utils/party_ui.dart';
 import 'package:provider/provider.dart';
 import 'party_lobby_screen.dart';
 
@@ -131,219 +134,202 @@ class _PartyJoinScreenState extends State<PartyJoinScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Join Party'),
-          backgroundColor: AppTheme.primaryColor,
-          elevation: 0,
-        ),
-        body: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Join with Code',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                const SizedBox(height: 15),
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                  child: PinCodeTextField(
-                    appContext: context,
-                    length: 6,
-                    keyboardType: TextInputType.text,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    textStyle: const TextStyle(color: Colors.white),
-                    pinTheme: PinTheme(
-                      shape: PinCodeFieldShape.box,
-                      borderRadius: BorderRadius.circular(8),
-                      fieldHeight: 40,
-                      fieldWidth: 40,
-                      inactiveColor: Colors.grey,
-                      activeColor: AppTheme.primaryColor,
-                      selectedColor: AppTheme.primaryColor,
-                    ),
-                    onChanged: (value) => setState(() => code = value),
-                    onCompleted: (value) {
-                      code = value;
-                      _joinPartyWithCode();
-                    },
-                  ),
-                ),
-                const SizedBox(height: 15),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    onPressed: _isLoading ? null : _joinPartyWithCode,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primaryColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
-                            ),
-                          )
-                        : const Text(
-                            'Join Party',
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white),
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 40),
-                Text(
-                  'Available Parties',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                const SizedBox(height: 12),
-                _availableParties.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 40),
+    final textTheme = context.theme.textTheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Join Party')),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          children: [
+            FadeSlideIn(
+              child: AppCard(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const IconBadge(
+                            icon: Icons.vpn_key_rounded,
+                            color: AppTheme.accentColor),
+                        const SizedBox(width: 12),
+                        Expanded(
                           child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.search_off,
-                                  size: 48, color: Colors.grey[400]),
-                              const SizedBox(height: 12),
-                              Text(
-                                'No parties available right now',
-                                style: TextStyle(color: Colors.grey[500]),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Enter a code above or wait for a party to open',
-                                style: TextStyle(
-                                    color: Colors.grey[400], fontSize: 12),
-                              ),
+                              Text('Join with code',
+                                  style: textTheme.titleMedium),
+                              Text('Ask the host for the 6-character code',
+                                  style: textTheme.bodySmall),
                             ],
                           ),
                         ),
-                      )
-                    : ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _availableParties.length,
-                        itemBuilder: (context, index) =>
-                            partyTile(_availableParties[index]),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    PinCodeTextField(
+                      appContext: context,
+                      length: 6,
+                      keyboardType: TextInputType.text,
+                      animationType: AnimationType.scale,
+                      enableActiveFill: true,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      textStyle: TextStyle(
+                          color: context.colors.onSurface,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800),
+                      pinTheme: PinTheme(
+                        shape: PinCodeFieldShape.box,
+                        borderRadius: BorderRadius.circular(12),
+                        fieldHeight: 50,
+                        fieldWidth: 44,
+                        borderWidth: 1.5,
+                        inactiveColor: context.colors.outlineVariant,
+                        inactiveFillColor: context.colors.surfaceContainerHigh,
+                        activeColor: AppTheme.primaryColor,
+                        activeFillColor:
+                            AppTheme.primaryColor.withValues(alpha: 0.12),
+                        selectedColor: AppTheme.accentColor,
+                        selectedFillColor:
+                            AppTheme.accentColor.withValues(alpha: 0.1),
                       ),
-              ],
+                      onChanged: (value) => setState(() => code = value),
+                      onCompleted: (value) {
+                        code = value;
+                        _joinPartyWithCode();
+                      },
+                    ),
+                    const SizedBox(height: 6),
+                    GradientButton(
+                      label: 'JOIN PARTY',
+                      icon: Icons.login_rounded,
+                      isLoading: _isLoading,
+                      onPressed: _joinPartyWithCode,
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
+            const SizedBox(height: 28),
+            FadeSlideIn(
+              delay: const Duration(milliseconds: 100),
+              child: SectionHeader(
+                'Public parties',
+                trailing: Pill(
+                  label: '${_availableParties.length} open',
+                  icon: Icons.circle,
+                  color: _availableParties.isEmpty
+                      ? Colors.grey
+                      : AppTheme.successColor,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              child: _availableParties.isEmpty
+                  ? const EmptyState(
+                      key: ValueKey('empty'),
+                      icon: Icons.search_off_rounded,
+                      title: 'No parties available right now',
+                      message: 'Enter a code above or wait for a party to open',
+                    )
+                  : Column(
+                      key: const ValueKey('list'),
+                      children: [
+                        for (var i = 0; i < _availableParties.length; i++)
+                          FadeSlideIn.staggered(
+                            key: ValueKey(_availableParties[i].partyId),
+                            index: i,
+                            child: partyTile(_availableParties[i]),
+                          ),
+                      ],
+                    ),
+            ),
+          ],
         ),
       ),
     );
   }
 
   Widget partyTile(Party party) {
-    return Container(
+    final textTheme = context.theme.textTheme;
+    final fill =
+        party.maxMembers == 0 ? 0.0 : party.nbMembers / party.maxMembers;
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: AppTheme.cardColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: AppTheme.primaryColor.withValues(alpha: 0.2),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(15),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        party.partyName,
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        'Host: ${party.hostName}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Colors.grey[600],
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: Text(
-                    '${party.nbMembers}/${party.maxMembers}',
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.16),
+                child: Text(initialOf(party.hostName),
                     style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryColor,
-                    ),
-                  ),
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.primaryColor)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(party.partyName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleMedium),
+                    Text('Host: ${party.hostName}', style: textTheme.bodySmall),
+                  ],
                 ),
-              ],
+              ),
+              Pill(
+                label: '${party.nbMembers}/${party.maxMembers}',
+                icon: Icons.people_alt_rounded,
+                color:
+                    party.isFull ? AppTheme.errorColor : AppTheme.primaryColor,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: fill.clamp(0.0, 1.0),
+              minHeight: 5,
+              color: party.isFull ? AppTheme.errorColor : AppTheme.accentColor,
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Chip(
-                  label: Text(party.difficulty),
-                  backgroundColor: AppTheme.accentColor.withValues(alpha: 0.2),
-                ),
-                const SizedBox(width: 8),
-                Chip(
-                  label: Text(party.gameMode),
-                  backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.2),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Pill(
+                  label: party.difficulty,
+                  icon: Icons.signal_cellular_alt_rounded,
+                  color: AppTheme.accentColor),
+              const SizedBox(width: 6),
+              Pill(
+                  label: party.gameMode,
+                  icon: Icons.videogame_asset_outlined,
+                  color: AppTheme.warningColor),
+              const Spacer(),
+              ElevatedButton(
                 onPressed: (party.isFull || _isLoading)
                     ? null
                     : () => _joinPartyDirect(party),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  minimumSize: const Size(88, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
                 ),
-                child: Text(
-                  party.isFull ? 'Party Full' : 'Join',
-                  style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.bold),
-                ),
+                child: Text(party.isFull ? 'Party Full' : 'Join'),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }

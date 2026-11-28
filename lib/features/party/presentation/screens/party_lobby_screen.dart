@@ -6,6 +6,8 @@ import 'package:pfe_test/features/party/domain/entities/party.dart';
 import 'package:pfe_test/features/party/domain/entities/entity_change.dart';
 import 'package:pfe_test/features/party/domain/entities/party_quiz_question.dart';
 import 'package:pfe_test/features/party/presentation/providers/party_provider.dart';
+import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
+import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'package:provider/provider.dart';
@@ -205,412 +207,325 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final authService = context.watch<PartyProvider>();
+    final provider = context.watch<PartyProvider>();
     _lobbyRoute ??= ModalRoute.of(context);
-    final isReady = authService.partyMember.isReady;
-    final isHostUser = authService.isHost;
-    final themeManager = Provider.of<ThemeManager>(context, listen: true);
-    final isDark = themeManager.themeMode == ThemeMode.dark;
-    return SafeArea(
-      child: PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, result) {
-          if (didPop) return;
+    final isReady = provider.partyMember.isReady;
+    final isHostUser = provider.isHost;
+    final textTheme = context.theme.textTheme;
+    final readyCount = _party.members.where((m) => m.isReady).length;
 
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'To leave the party, tap the back arrow in the top-left corner.'),
-            ),
-          );
-        },
-        child: Scaffold(
-          body: Column(
-            children: [
-              Stack(
-                children: [
-                  Container(
-                      height: 70,
-                      width: double.infinity,
-                      color: AppTheme.primaryColor),
-                  Positioned(
-                      bottom: 2,
-                      left: 0,
-                      right: 0,
-                      child: Row(
-                        children: [
-                          const SizedBox(
-                            width: 3,
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.arrow_back,
-                              color: Colors.white,
-                              size: 25,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('To leave the party, tap the back arrow at the top.'),
+          ),
+        );
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Leave party',
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: _leave,
+          ),
+          title: const Text('Party lobby'),
+        ),
+        body: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FadeSlideIn(
+                  child: AppCard(
+                    gradient: AppTheme.brandGradient,
+                    glowColor: AppTheme.primaryColor,
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_party.partyName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 2),
+                        Text('Hosted by ${_party.hostName}',
+                            style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.8))),
+                        const SizedBox(height: 14),
+                        Material(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(14),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: _copyPartyCode,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              child: Row(
+                                children: [
+                                  Text('CODE',
+                                      style: TextStyle(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.75),
+                                          fontSize: 12,
+                                          letterSpacing: 1.4,
+                                          fontWeight: FontWeight.w700)),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      '${_party.partyCode.substring(0, 3)} ${_party.partyCode.substring(3, 6)}'
+                                          .toUpperCase(),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 22,
+                                        letterSpacing: 4,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(Icons.copy_rounded,
+                                      color: Colors.white, size: 20),
+                                ],
+                              ),
                             ),
-                            onPressed: _leave,
                           ),
-
-                          const SizedBox(width: 20),
-
-                          Text(
-                            "Party Lobby",
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
-                          ),
-
-                          const Spacer(),
-
-                          Text(
-                            "${_party.partyCode.substring(0, 3)} ${_party.partyCode.substring(3, 6)}",
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineSmall
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
-                          ),
-
-                          IconButton(
-                            icon: const Icon(Icons.content_copy,
-                                color: Colors.white),
-                            onPressed: _copyPartyCode,
-                            tooltip: 'Copy party code',
-                          ),
-                        ],
-                      ))
-                ],
-              ),
-
-              Container(
-                color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _party.partyName,
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : Colors.black87,
-                              ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.person,
-                          size: 16,
-                          color: Colors.grey[600],
                         ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'Host: ${_party.hostName}',
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(
-                                fontSize: 10,
-                                color: isDark ? Colors.white : Colors.black87,
-                              ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _InfoChip(
+                                icon: Icons.signal_cellular_alt_rounded,
+                                label: _party.difficulty),
+                            _InfoChip(
+                                icon: Icons.videogame_asset_outlined,
+                                label: _party.gameMode),
+                            _InfoChip(
+                                icon: Icons.repeat_rounded,
+                                label: '${_party.totalRounds} rounds'),
+                          ],
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Chip(
-                          label: Text(
-                              '${_party.memberCount}/${_party.maxMembers}'),
-                          backgroundColor:
-                              AppTheme.primaryColor.withValues(alpha: 0.2),
-                        ),
-                        const SizedBox(width: 8),
-                        Chip(
-                          label: Text(_party.difficulty),
-                          backgroundColor:
-                              AppTheme.accentColor.withValues(alpha: 0.2),
-                        ),
-                        const SizedBox(width: 8),
-                        Chip(
-                          label: Text(_party.gameMode),
-                          backgroundColor: Colors.green.withValues(alpha: 0.2),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Players (${_party.memberCount}/${_party.maxMembers})',
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: isDark ? Colors.white : Colors.black87,
-                                ),
-                      ),
-                      const SizedBox(height: 15),
-                      Expanded(
-                        child: _party.members.isEmpty
-                            ? Center(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.people_outline,
-                                      size: 48,
-                                      color: Colors.grey[400],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      'Waiting for players...',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            color: Colors.grey[600],
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : ListView.builder(
-                                itemCount: _party.members.length,
-                                itemBuilder: (context, index) {
-                                  final member = _party.members[index];
-                                  final isHost = member.userId == _party.hostId;
-
-                                  return Container(
-                                    margin: const EdgeInsets.only(bottom: 10),
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.cardColor,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: member.isReady
-                                            ? Colors.green
-                                                .withValues(alpha: 0.3)
-                                            : Colors.grey
-                                                .withValues(alpha: 0.2),
-                                      ),
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(12),
-                                      child: Row(
-                                        children: [
-                                          CircleAvatar(
-                                            backgroundColor: AppTheme
-                                                .primaryColor
-                                                .withValues(alpha: 0.2),
-                                            child: Text(
-                                              initialOf(member.username),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Row(
-                                                  children: [
-                                                    Text(
-                                                      member.username,
-                                                      style: Theme.of(context)
-                                                          .textTheme
-                                                          .titleSmall
-                                                          ?.copyWith(
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                          ),
-                                                    ),
-                                                    if (isHost)
-                                                      Padding(
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .only(left: 8),
-                                                        child: Container(
-                                                          decoration:
-                                                              BoxDecoration(
-                                                            color: AppTheme
-                                                                .primaryColor
-                                                                .withValues(
-                                                                    alpha: 0.2),
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                        4),
-                                                          ),
-                                                          padding:
-                                                              const EdgeInsets
-                                                                  .symmetric(
-                                                            horizontal: 6,
-                                                            vertical: 2,
-                                                          ),
-                                                          child: Text(
-                                                            'HOST',
-                                                            style: Theme.of(
-                                                                    context)
-                                                                .textTheme
-                                                                .labelSmall
-                                                                ?.copyWith(
-                                                                  color: AppTheme
-                                                                      .primaryColor,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .bold,
-                                                                ),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                  ],
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  'Joined ${member.joinedAt.difference(DateTime.now()).inMinutes.abs()} min ago',
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .bodySmall
-                                                      ?.copyWith(
-                                                        color: Colors.grey[600],
-                                                      ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          Container(
-                                            decoration: BoxDecoration(
-                                              color: member.isReady
-                                                  ? Colors.green
-                                                      .withValues(alpha: .2)
-                                                  : Colors.orange
-                                                      .withValues(alpha: .2),
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                            ),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 6,
-                                            ),
-                                            child: Text(
-                                              member.isReady
-                                                  ? '✓ Ready'
-                                                  : 'Waiting',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.bold,
-                                                color: member.isReady
-                                                    ? Colors.green
-                                                    : Colors.orange,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(
-                                            width: 10,
-                                          ),
-                                          if (isHostUser &&
-                                              member.userId != _party.hostId)
-                                            Container(
-                                                decoration: BoxDecoration(
-                                                  color: Colors.red.shade900,
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                ),
-                                                child: IconButton(
-                                                    onPressed: () =>
-                                                        _kick(member.userId),
-                                                    icon: const Icon(
-                                                      Icons.logout,
-                                                      size: 20,
-                                                    ))),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                      ),
-                    ],
                   ),
                 ),
-              ),
-
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: ElevatedButton(
-                        onPressed: _toggleReady,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor:
-                              isReady ? Colors.green : AppTheme.primaryColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          isReady ? '✓ Ready' : 'Mark as Ready',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    if (isHostUser)
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: ElevatedButton(
-                          onPressed:
-                              _party.canStart && !_isStarting ? _startGame : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.accentColor,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: _isStarting
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white),
-                                  ))
-                              : const Text(
-                                  'Start Game',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                        ),
-                      ),
-                  ],
+                const SizedBox(height: 22),
+                SectionHeader(
+                  'Players ${_party.memberCount}/${_party.maxMembers}',
+                  trailing: Pill(
+                    label: '$readyCount ready',
+                    icon: Icons.check_circle,
+                    color: readyCount == _party.members.length &&
+                            _party.members.isNotEmpty
+                        ? AppTheme.successColor
+                        : AppTheme.warningColor,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 12),
+                Expanded(
+                  child: _party.members.isEmpty
+                      ? const EmptyState(
+                          icon: Icons.people_outline_rounded,
+                          title: 'Waiting for players…',
+                          message: 'Share the code so friends can join.',
+                        )
+                      : ListView.builder(
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: _party.members.length,
+                          itemBuilder: (context, index) {
+                            final member = _party.members[index];
+                            return FadeSlideIn.staggered(
+                              key: ValueKey(member.userId),
+                              index: index,
+                              offset: const Offset(40, 0),
+                              child: _MemberRow(
+                                member: member,
+                                isHost: member.userId == _party.hostId,
+                                isMe: member.userId == provider.currentUserId,
+                                onKick:
+                                    isHostUser && member.userId != _party.hostId
+                                        ? () => _kick(member.userId)
+                                        : null,
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                const SizedBox(height: 12),
+                GradientButton(
+                  label: isReady ? "READY! TAP TO UNDO" : 'MARK AS READY',
+                  icon: isReady
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  gradient: isReady
+                      ? const LinearGradient(colors: [
+                          Color(0xFF16A34A),
+                          AppTheme.successColor,
+                        ])
+                      : AppTheme.brandGradient,
+                  onPressed: _toggleReady,
+                ),
+                if (isHostUser) ...[
+                  const SizedBox(height: 10),
+                  GradientButton(
+                    label:
+                        _party.canStart ? 'START GAME' : 'WAITING FOR PLAYERS',
+                    icon: Icons.play_arrow_rounded,
+                    gradient: AppTheme.accentGradient,
+                    isLoading: _isStarting,
+                    onPressed: _party.canStart ? _startGame : null,
+                  ),
+                ],
+                if (!isHostUser)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                        'The host starts the game when everyone is ready',
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodySmall),
+                  ),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _InfoChip extends StatelessWidget {
+  const _InfoChip({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: Colors.white),
+          const SizedBox(width: 5),
+          Text(label,
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemberRow extends StatelessWidget {
+  const _MemberRow({
+    required this.member,
+    required this.isHost,
+    required this.isMe,
+    this.onKick,
+  });
+
+  final PartyMember member;
+  final bool isHost;
+  final bool isMe;
+  final VoidCallback? onKick;
+
+  @override
+  Widget build(BuildContext context) {
+    final minutes = member.joinedAt.difference(DateTime.now()).inMinutes.abs();
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: member.isReady
+            ? AppTheme.successColor.withValues(alpha: 0.08)
+            : context.colors.surface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: Border.all(
+          color: member.isReady
+              ? AppTheme.successColor.withValues(alpha: 0.5)
+              : context.colors.outlineVariant,
+        ),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.18),
+            child: Text(initialOf(member.username),
+                style: const TextStyle(
+                    fontWeight: FontWeight.w800, color: AppTheme.primaryColor)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        isMe ? '${member.username} (you)' : member.username,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.theme.textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    if (isHost) ...[
+                      const SizedBox(width: 6),
+                      const Pill(
+                          label: 'HOST',
+                          icon: Icons.star_rounded,
+                          color: AppTheme.primaryColor),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(minutes == 0 ? 'Just joined' : 'Joined $minutes min ago',
+                    style: context.theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            transitionBuilder: (child, a) => ScaleTransition(
+                scale: CurvedAnimation(parent: a, curve: Curves.elasticOut),
+                child: child),
+            child: Pill(
+              key: ValueKey(member.isReady),
+              label: member.isReady ? 'Ready' : 'Waiting',
+              icon: member.isReady
+                  ? Icons.check_rounded
+                  : Icons.hourglass_top_rounded,
+              color: member.isReady
+                  ? AppTheme.successColor
+                  : AppTheme.warningColor,
+            ),
+          ),
+          if (onKick != null)
+            IconButton(
+              tooltip: 'Remove player',
+              onPressed: onKick,
+              icon: const Icon(Icons.person_remove_outlined,
+                  color: AppTheme.errorColor, size: 20),
+            ),
+        ],
       ),
     );
   }
