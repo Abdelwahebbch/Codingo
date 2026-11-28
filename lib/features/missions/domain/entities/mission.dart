@@ -1,5 +1,6 @@
 import 'package:pfe_test/features/missions/domain/entities/chat_message.dart';
 
+<<<<<<< HEAD
 enum MissionType {
   debug,
   complete,
@@ -8,6 +9,9 @@ enum MissionType {
   multipleChoice,
   ordering
 }
+=======
+enum MissionType { debug, complete, test, singleChoice, multipleChoice, ordering }
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 
 class Mission {
   Mission({

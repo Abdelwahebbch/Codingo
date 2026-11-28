@@ -157,8 +157,12 @@ class FakePartyRepository implements PartyRepository {
   }
 
   @override
+<<<<<<< HEAD
   Future<void> saveHistory(
           Party party, List<PartyMember> rankedMembers) async =>
+=======
+  Future<void> saveHistory(Party party, List<PartyMember> rankedMembers) async =>
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
       history.add(rankedMembers);
 
   @override
