@@ -50,125 +50,77 @@ class _PartyJoinScreenState extends State<PartyJoinScreen> {
     _subscription = partyProvider.watchPublicParties().listen((change) {
       if (!mounted) return;
       final party = change.entity;
-      switch (change.type) {
-        case ChangeType.create:
-          setState(() => _availableParties.add(party));
-        case ChangeType.update:
-          setState(() {
-            final index = _availableParties
-                .indexWhere((p) => p.partyId == party.partyId);
-            if (index != -1 && party.isPublic) {
-              _availableParties[index] = party;
-            } else {
-              _availableParties.add(party);
-            }
-          });
-        case ChangeType.delete:
-          setState(() {
-            _availableParties.removeWhere((p) => p.partyId == party.partyId);
-          });
-        case ChangeType.unknown:
-          break;
-      }
+      setState(() {
+        final index =
+            _availableParties.indexWhere((p) => p.partyId == party.partyId);
+        final listed = change.type != ChangeType.delete && party.isPublic;
+        if (!listed) {
+          if (index != -1) _availableParties.removeAt(index);
+        } else if (index == -1) {
+          _availableParties.add(party);
+        } else {
+          _availableParties[index] = party;
+        }
+      });
     });
   }
 
-  void _joinPartyWithCode() async {
-    if (code.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a full 6-character code')),
-      );
-      return;
-    }
-
-    final authService = Provider.of<PartyProvider>(context, listen: false);
-    if (!mounted) return;
-    setState(() => _isLoading = true);
-
-    try {
-      await authService.checkExistingPartyMember();
-      String rowId = await authService.joinParty(code);
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-
-      if (rowId.contains("Party is Full")) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Party is Full'), duration: Duration(seconds: 2)),
-        );
-        return;
-      }
-      if(rowId.contains("Party already Started")){
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Party already Started'), duration: Duration(seconds: 2)),
-        );
-        return;
-      }
-      if (rowId.contains("Party not found")) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Party not found'), duration: Duration(seconds: 2)),
-        );
-        return;
-      }
-
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const PartyLobbyScreen()),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Connection Error'), duration: Duration(seconds: 2)),
-      );
-    }
+  void _showSnack(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+    );
   }
 
-  void _joinPartyDirect(Party party) async {
-    if (party.isFull) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This party is full')),
-      );
+  void _joinPartyWithCode() {
+    if (code.replaceAll(' ', '').length < 6) {
+      _showSnack('Please enter a full 6-character code');
       return;
     }
-    if(party.isStarted){
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Party already Started'), duration: Duration(seconds: 2)),
-        );
-        return;
-      }
-    final authService = Provider.of<PartyProvider>(context, listen: false);
-    if (!mounted) return;
-    setState(() => _isLoading = true);
+    _join(code);
+  }
 
-    try {
-      await authService.checkExistingPartyMember();
-      String rowId = await authService.joinParty(party.partyCode);
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-
-      if (rowId.contains("Party is Full")) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Party is Full')),
-        );
-        return;
-      }
-
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const PartyLobbyScreen()),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Connection Error')),
-      );
+  void _joinPartyDirect(Party party) {
+    if (party.isFull) {
+      _showSnack('This party is full');
+      return;
     }
+    if (party.isStarted) {
+      _showSnack('Party already Started');
+      return;
+    }
+    _join(party.partyCode);
+  }
+
+  /// Joins by code and opens the lobby, or explains why it failed.
+  Future<void> _join(String partyCode) async {
+    if (_isLoading) return;
+    final provider = Provider.of<PartyProvider>(context, listen: false);
+    setState(() => _isLoading = true);
+    String result;
+    try {
+      await provider.checkExistingPartyMember();
+      result = await provider.joinParty(partyCode);
+    } catch (e) {
+      debugPrint('PartyJoin - error: $e');
+      result = 'Connection Error';
+    }
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    const failures = {
+      'Party is Full',
+      'Party already Started',
+      'Party not found',
+      'Connection Error',
+    };
+    if (failures.contains(result)) {
+      _showSnack(result);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const PartyLobbyScreen()),
+    );
   }
 
   @override
@@ -219,7 +171,7 @@ class _PartyJoinScreenState extends State<PartyJoinScreen> {
                     ),
                     onChanged: (value) => setState(() => code = value),
                     onCompleted: (value) {
-                      setState(() => code = value);
+                      code = value;
                       _joinPartyWithCode();
                     },
                   ),

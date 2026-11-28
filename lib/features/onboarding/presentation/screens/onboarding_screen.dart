@@ -101,7 +101,17 @@ class _SmartOnboardingScreenState extends State<OnboardingScreen> {
     setState(() {
       isLanching = true;
     });
-    await _waiting(answers);
+    try {
+      await _waiting(answers);
+    } catch (e) {
+      debugPrint('Onboarding - skip failed: $e');
+      if (!mounted) return;
+      setState(() => isLanching = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Something went wrong. Please try again.')));
+      return;
+    }
+    if (!mounted) return;
     Navigator.pushReplacement(context,
         MaterialPageRoute(builder: (context) => const DashboardScreen()));
   }

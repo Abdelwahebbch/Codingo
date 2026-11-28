@@ -76,7 +76,7 @@ class _LearningResourcesScreenState extends State<LearningResourcesScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   filled: true,
-                  fillColor: Colors.grey.withOpacity(0.1),
+                  fillColor: Colors.grey.withValues(alpha: 0.1),
                 ),
               ),
             ),
@@ -110,7 +110,7 @@ class _LearningResourcesScreenState extends State<LearningResourcesScreen> {
                               });
                               _filterResources();
                             },
-                            backgroundColor: Colors.grey.withOpacity(0.2),
+                            backgroundColor: Colors.grey.withValues(alpha: 0.2),
                             selectedColor: AppTheme.primaryColor,
                             labelStyle: TextStyle(
                               color: isSelected ? Colors.white : Colors.black,
@@ -156,7 +156,7 @@ class _LearningResourcesScreenState extends State<LearningResourcesScreen> {
                               });
                               _filterResources();
                             },
-                            backgroundColor: Colors.grey.withOpacity(0.2),
+                            backgroundColor: Colors.grey.withValues(alpha: 0.2),
                             selectedColor: AppTheme.primaryColor,
                             labelStyle: TextStyle(
                               color: isSelected ? Colors.white : Colors.black,
@@ -196,7 +196,7 @@ class _LearningResourcesScreenState extends State<LearningResourcesScreen> {
                       Icon(
                         Icons.search_off,
                         size: 64,
-                        color: Colors.grey.withOpacity(0.5),
+                        color: Colors.grey.withValues(alpha: 0.5),
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -248,11 +248,11 @@ class _LearningResourcesScreenState extends State<LearningResourcesScreen> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: Colors.grey.withOpacity(0.2),
+            color: Colors.grey.withValues(alpha: 0.2),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -271,12 +271,12 @@ class _LearningResourcesScreenState extends State<LearningResourcesScreen> {
                 child: Container(
                   width: double.infinity,
                   height: 160,
-                  color: Colors.grey.withOpacity(0.2),
+                  color: Colors.grey.withValues(alpha: 0.2),
                   child: Image.network(
                     resource.thumbnailUrl!,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) {
-                      return Center(
+                      return const Center(
                         child: Icon(
                           Icons.image_not_supported,
                           color: Colors.grey,
@@ -299,7 +299,7 @@ class _LearningResourcesScreenState extends State<LearningResourcesScreen> {
                     children: [
                       Container(
                         decoration: BoxDecoration(
-                          color: AppTheme.primaryColor.withOpacity(0.1),
+                          color: AppTheme.primaryColor.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         padding: const EdgeInsets.symmetric(
@@ -308,7 +308,7 @@ class _LearningResourcesScreenState extends State<LearningResourcesScreen> {
                         ),
                         child: Text(
                           resource.typeLabel,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: AppTheme.primaryColor,
@@ -318,7 +318,7 @@ class _LearningResourcesScreenState extends State<LearningResourcesScreen> {
                       if (resource.isPremium)
                         Container(
                           decoration: BoxDecoration(
-                            color: Colors.amber.withOpacity(0.1),
+                            color: Colors.amber.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           padding: const EdgeInsets.symmetric(
@@ -371,7 +371,7 @@ class _LearningResourcesScreenState extends State<LearningResourcesScreen> {
                     children: [
                       Container(
                         decoration: BoxDecoration(
-                          color: resource.difficultyColor.withOpacity(0.1),
+                          color: resource.difficultyColor.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         padding: const EdgeInsets.symmetric(
@@ -405,7 +405,7 @@ class _LearningResourcesScreenState extends State<LearningResourcesScreen> {
                     children: resource.tags.take(3).map((tag) {
                       return Container(
                         decoration: BoxDecoration(
-                          color: Colors.grey.withOpacity(0.1),
+                          color: Colors.grey.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         padding: const EdgeInsets.symmetric(

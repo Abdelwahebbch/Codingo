@@ -1,12 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:pfe_test/features/party/domain/entities/entity_change.dart';
 import 'package:pfe_test/features/party/domain/entities/party.dart';
 import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
 import 'package:pfe_test/features/party/presentation/providers/party_provider.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/dashboard/presentation/screens/dashboard_screen.dart';
+import 'package:pfe_test/features/party/presentation/utils/party_ui.dart';
 import 'package:provider/provider.dart';
 
 class PartyResultsScreen extends StatefulWidget {
@@ -22,31 +20,67 @@ class PartyResultsScreen extends StatefulWidget {
 
 class _PartyResultsScreenState extends State<PartyResultsScreen>
     with TickerProviderStateMixin {
-  late List<PartyMember> _rankedMembers;
+  late final PartyProvider _provider;
+  List<PartyMember> _rankedMembers = [];
   late AnimationController _animationController;
   bool _isLoading = true;
+  bool _isLeaving = false;
   late bool isHost;
-  StreamSubscription<EntityChange<Party>>? _partySubscription;
-  Future<void> checkWinner() async {
-    final authService = Provider.of<PartyProvider>(context, listen: false);
-    final dataService = Provider.of<ProgressProvider>(context, listen: false);
-    await authService.updateMembersDetails();
-    _rankedMembers = List.from(authService.party.members)
-      ..sort((a, b) => b.score.compareTo(a.score));
+
+  @override
+  void initState() {
+    super.initState();
+    _provider = Provider.of<PartyProvider>(context, listen: false);
+    isHost = _provider.isHost;
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 1500),
+      vsync: this,
+    );
+    _loadResults();
+  }
+
+  @override
+  void dispose() {
+    // Stop polling if the user leaves before everyone has submitted.
+    _provider.stopWaitingForResults();
+    _animationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadResults() async {
+    final progress = Provider.of<ProgressProvider>(context, listen: false);
+    try {
+      await _provider.updateMembersDetails();
+    } catch (e) {
+      debugPrint('PartyResults - could not load scores: $e');
+    }
     if (!mounted) return;
     setState(() {
+      _rankedMembers = _provider.ranking;
       _isLoading = false;
     });
-    if (authService.party.hostId == authService.authProvider.currentUser!.id) {
-      await authService.savePartyHistory(_rankedMembers);
-    }
-    if (authService.authProvider.currentUser!.id == _rankedMembers[0].userId) {
-      await dataService.updateUserPoints(authService.partyMember.score);
+    _animationController.forward();
+    if (_rankedMembers.isEmpty) return;
+
+    try {
+      if (isHost) await _provider.savePartyHistory(_rankedMembers);
+      final winner = _rankedMembers.first;
+      if (winner.userId == _provider.currentUserId && winner.score > 0) {
+        await progress.updateUserPoints(_provider.partyMember.score);
+      }
+    } catch (e) {
+      debugPrint('PartyResults - could not save results: $e');
     }
   }
 
-  void exit() async {
-    await Provider.of<PartyProvider>(context, listen: false).leaveLobby(null);
+  Future<void> exit() async {
+    if (_isLeaving) return;
+    setState(() => _isLeaving = true);
+    try {
+      await _provider.leaveLobby(null);
+    } catch (e) {
+      debugPrint('PartyResults - leave failed: $e');
+    }
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
         context,
@@ -54,46 +88,20 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
         (route) => false);
   }
 
-  @override
-  void initState() {
-    super.initState();
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 1500),
-      vsync: this,
-    );
-    _animationController.forward();
-    checkWinner();
-    final authService = Provider.of<PartyProvider>(context, listen: false);
-    var party = authService.party;
-    isHost = party.hostId == authService.authProvider.currentUser!.id;
-    if (!isHost) {
-      _partySubscription = authService.watchParty().listen((change) {
-        if (change.type == ChangeType.delete &&
-            change.entity.partyId == party.partyId &&
-            mounted) {
-          Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (context) => const DashboardScreen()));
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('The owner just close the party'),
-            ),
-          );
-        }
-      });
+  Future<void> _playAgain() async {
+    try {
+      await _provider.partyPlayAgain();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Could not restart the party. Try again.')));
+      }
     }
   }
 
   @override
-  void dispose() {
-    _partySubscription?.cancel();
-    _animationController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final authService = Provider.of<PartyProvider>(context, listen: false);
+    final authService = _provider;
     if (_isLoading) {
       return const SafeArea(
         child: Scaffold(
@@ -262,7 +270,7 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
                                   backgroundColor: AppTheme.primaryColor
                                       .withValues(alpha: 0.2),
                                   child: Text(
-                                    member.username[0].toUpperCase(),
+                                    initialOf(member.username),
                                   ),
                                 ),
                                 const SizedBox(width: 16),
@@ -373,10 +381,12 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            (_rankedMembers.fold<int>(
-                                        0, (sum, m) => sum + m.score) /
-                                    _rankedMembers.length)
-                                .toStringAsFixed(0),
+                            _rankedMembers.isEmpty
+                                ? '0'
+                                : (_rankedMembers.fold<int>(
+                                            0, (sum, m) => sum + m.score) /
+                                        _rankedMembers.length)
+                                    .toStringAsFixed(0),
                             style: Theme.of(context)
                                 .textTheme
                                 .headlineSmall
@@ -419,9 +429,7 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton(
-                        onPressed: () {
-                          exit();
-                        },
+                        onPressed: _isLeaving ? null : exit,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.primaryColor,
                           shape: RoundedRectangleBorder(
@@ -443,9 +451,7 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
                         width: double.infinity,
                         height: 48,
                         child: OutlinedButton(
-                          onPressed: () async {
-                            await authService.partyPlayAgain();
-                          },
+                          onPressed: _playAgain,
                           style: OutlinedButton.styleFrom(
                             side: const BorderSide(
                               color: AppTheme.primaryColor,

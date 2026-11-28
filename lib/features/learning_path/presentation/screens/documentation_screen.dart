@@ -64,7 +64,7 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
           children: [
             // Header Section
             Container(
-              color: AppTheme.primaryColor.withOpacity(0.1),
+              color: AppTheme.primaryColor.withValues(alpha: 0.1),
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,7 +131,7 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   filled: true,
-                  fillColor: Colors.grey.withOpacity(0.1),
+                  fillColor: Colors.grey.withValues(alpha: 0.1),
                 ),
               ),
             ),
@@ -161,7 +161,7 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
                       Icon(
                         Icons.search_off,
                         size: 64,
-                        color: Colors.grey.withOpacity(0.5),
+                        color: Colors.grey.withValues(alpha: 0.5),
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -214,11 +214,11 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: Colors.grey.withOpacity(0.2),
+            color: Colors.grey.withValues(alpha: 0.2),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -235,7 +235,7 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
                 children: [
                   Container(
                     decoration: BoxDecoration(
-                      color: Colors.blue.withOpacity(0.1),
+                      color: Colors.blue.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     padding: const EdgeInsets.symmetric(
@@ -253,7 +253,7 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
                   ),
                   Container(
                     decoration: BoxDecoration(
-                      color: resource.difficultyColor.withOpacity(0.1),
+                      color: resource.difficultyColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     padding: const EdgeInsets.symmetric(

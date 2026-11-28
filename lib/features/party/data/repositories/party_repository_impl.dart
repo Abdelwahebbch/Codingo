@@ -70,6 +70,15 @@ class PartyRepositoryImpl implements PartyRepository {
           }));
 
   @override
+  Future<void> resetResults(String userId) =>
+      guardAppwrite(() => _remote.updateMember(userId, {
+            'score': 0,
+            'correctAnswers': 0,
+            'totalAnswers': 0,
+            'isSubmit': false,
+          }));
+
+  @override
   Future<List<PartyQuizQuestion>> getQuizzes(String partyId) =>
       guardAppwrite(() => _remote.getQuizzes(partyId));
 

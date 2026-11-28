@@ -34,6 +34,9 @@ abstract interface class PartyRepository {
 
   Future<void> submitResults(PartyMember member);
 
+  /// Clears the member's score and submitted flag before a new game.
+  Future<void> resetResults(String userId);
+
   Future<List<PartyQuizQuestion>> getQuizzes(String partyId);
 
   /// Asks the backend to generate the quiz questions for [party].

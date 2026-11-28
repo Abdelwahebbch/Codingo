@@ -74,12 +74,12 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
               Container(
                 width: double.infinity,
                 height: 200,
-                color: Colors.grey.withOpacity(0.2),
+                color: Colors.grey.withValues(alpha: 0.2),
                 child: Image.network(
                   widget.resource.thumbnailUrl!,
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) {
-                    return Center(
+                    return const Center(
                       child: Icon(
                         Icons.image_not_supported,
                         size: 64,
@@ -92,7 +92,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
 
             // Header Section
             Container(
-              color: AppTheme.primaryColor.withOpacity(0.1),
+              color: AppTheme.primaryColor.withValues(alpha: 0.1),
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -156,7 +156,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                       // Difficulty
                       Container(
                         decoration: BoxDecoration(
-                          color: widget.resource.difficultyColor.withOpacity(0.2),
+                          color: widget.resource.difficultyColor.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         padding: const EdgeInsets.symmetric(
@@ -259,7 +259,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Completion'),
+                        const Text('Completion'),
                         Text(
                           '$_completionPercentage%',
                           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -272,7 +272,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                       child: LinearProgressIndicator(
                         value: _completionPercentage / 100,
                         minHeight: 12,
-                        backgroundColor: Colors.grey.withOpacity(0.2),
+                        backgroundColor: Colors.grey.withValues(alpha: 0.2),
                         valueColor: AlwaysStoppedAnimation<Color>(
                           _completionPercentage == 100
                               ? Colors.green
@@ -345,7 +345,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                       icon: const Icon(Icons.share),
                       label: const Text('Share Resource'),
                       style: OutlinedButton.styleFrom(
-                        side: BorderSide(
+                        side: const BorderSide(
                           color: AppTheme.primaryColor,
                         ),
                         shape: RoundedRectangleBorder(

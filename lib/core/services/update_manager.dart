@@ -17,7 +17,7 @@ class UpdateManager {
 
       if (isUrgent) {
         await _immediate();
-      } else if (info.flexibleUpdateAllowed) {
+      } else if (info.flexibleUpdateAllowed && context.mounted) {
         await _flexible(context);
       }
     } catch (e) {

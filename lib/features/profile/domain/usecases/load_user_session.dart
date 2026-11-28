@@ -4,7 +4,9 @@ import 'package:pfe_test/core/error/failures.dart';
 import 'package:pfe_test/core/usecase/usecase.dart';
 import 'package:pfe_test/features/learning_path/domain/entities/learning_path.dart';
 import 'package:pfe_test/features/learning_path/domain/repositories/learning_path_repository.dart';
+import 'package:pfe_test/features/missions/domain/entities/mission.dart';
 import 'package:pfe_test/features/missions/domain/repositories/mission_repository.dart';
+import 'package:pfe_test/features/onboarding/domain/entities/user_goals.dart';
 import 'package:pfe_test/features/onboarding/domain/repositories/goals_repository.dart';
 import 'package:pfe_test/features/profile/domain/entities/user_progress.dart';
 import 'package:pfe_test/features/profile/domain/repositories/profile_repository.dart';
@@ -62,19 +64,25 @@ class LoadUserSession implements UseCase<UserSession, LoadUserSessionParams> {
       return UserSession(progress: UserProgress.empty(), isFirstLogin: true);
     }
 
+    // Independent requests: run them together. Future.wait rethrows the
+    // first original error.
+    final results = await Future.wait<Object?>([
+      _profile.getRank(progress.experience),
+      _missions.getDailyMissions(p.userId),
+      _goals.getGoals(p.userId).then<UserGoals?>((g) => g,
+          onError: (Object e) => e is NotFoundFailure ? null : throw e),
+    ]);
+    final userGoals = results[2] as UserGoals?;
     progress
-      ..rank = await _profile.getRank(p.userId)
-      ..missions = await _missions.getDailyMissions(p.userId);
+      ..rank = results[0] as int
+      ..missions = results[1] as List<Mission>;
 
-    final Map<String, dynamic> goals;
-    try {
-      final userGoals = await _goals.getGoals(p.userId);
-      progress.rate = userGoals.rate;
-      goals = userGoals.answers;
-    } on NotFoundFailure {
+    if (userGoals == null) {
       developer.log('LoadUserSession - no goals, sending to onboarding');
       return UserSession(progress: progress, isFirstLogin: true);
     }
+    progress.rate = userGoals.rate;
+    final Map<String, dynamic> goals = userGoals.answers;
 
     LearningPath? learningPath;
     try {

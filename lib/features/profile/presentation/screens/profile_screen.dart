@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pfe_test/core/constants/appwrite_constants.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
 import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
@@ -42,7 +43,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final String userImage = authService.progress.imageId;
 
     NetworkImage dataBaseImage = NetworkImage(
-        'https://fra.cloud.appwrite.io/v1/storage/buckets/69891b1d0012c9a7e862/files/$userImage/view?project=697295e70021593c3438&mode=admin');
+        AppwriteConstants.avatarUrl(userImage));
     if (!isReady) {
       return const SafeArea(
           child: Scaffold(

@@ -115,10 +115,21 @@ class _MissionDetailScreenState extends State<MissionDetailScreen> {
                                         ),
                                         TextButton(
                                           onPressed: () async {
-                                            await authService.surrenderMission(
-                                                widget.mission.id);
-                                            Navigator.pop(context);
-                                            Navigator.pop(context);
+                                            final navigator =
+                                                Navigator.of(context);
+                                            try {
+                                              await authService
+                                                  .surrenderMission(
+                                                      widget.mission.id);
+                                            } catch (e) {
+                                              debugPrint(
+                                                  'Surrender failed: $e');
+                                              navigator.pop();
+                                              return;
+                                            }
+                                            navigator
+                                              ..pop() // dialog
+                                              ..pop(); // mission screen
                                           },
                                           child: const Text("OK"),
                                         ),

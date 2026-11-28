@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pfe_test/features/party/domain/entities/party.dart';
 import 'package:pfe_test/features/party/domain/entities/party_quiz_question.dart';
@@ -19,94 +21,120 @@ class PartyQuizScreen extends StatefulWidget {
 }
 
 class _PartyQuizScreenState extends State<PartyQuizScreen> {
-  late Party _party;
+  static const _roundSeconds = 30;
+  static const _revealDelay = Duration(seconds: 2);
+
+  late final PartyProvider _provider;
+  late final Party _party;
   int _currentRound = 1;
-  int _timeRemaining = 30;
-  String? _selectedAnswer;
-  late DateTime roundStartTime;
+  int _timeRemaining = _roundSeconds;
+  int? _selectedIndex;
   bool _answered = false;
-  int? answerIndex;
-  late PartyMember partyMember;
-  List<PartyQuizQuestion> _questions = [];
+  bool _revealed = false;
+  Timer? _timer;
+
+  PartyQuizQuestion get _currentQuestion =>
+      widget.questions[(_currentRound - 1) % widget.questions.length];
 
   @override
   void initState() {
     super.initState();
-    final authService = Provider.of<PartyProvider>(context, listen: false);
-    _party = authService.party;
-    roundStartTime = DateTime.now();
-    partyMember = authService.partyMember;
-    _questions = widget.questions;
-    _startTimer();
+    _provider = Provider.of<PartyProvider>(context, listen: false);
+    _party = _provider.party;
+    _provider.beginGame().catchError(
+        (Object e) => debugPrint('PartyQuiz - reset failed: $e'));
+    _startRound();
   }
 
-  void _startTimer() {
-    Future.delayed(const Duration(seconds: 1), () {
-      if (mounted) {
-        setState(() {
-          _timeRemaining--;
-          if (_timeRemaining <= 0) {
-            if (answerIndex != null) {
-              _submitAnswer(answerIndex);
-            } else {
-              _submitAnswer(null);
-            }
-          } else {
-            _startTimer();
-          }
-        });
-      }
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _startRound() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _timeRemaining--);
+      if (_timeRemaining <= 0) _endRound();
     });
   }
 
-  void _submitAnswer(int? answerIndex) {
-    final authService = Provider.of<PartyProvider>(context, listen: false);
+  /// Players answer at their own pace, but rounds end together when the
+  /// timer runs out, so everyone stays on the same question.
+  void _selectAnswer(int index) {
+    if (_answered) return;
     setState(() {
       _answered = true;
-      if (answerIndex != null) {
-        this.answerIndex = answerIndex;
+      _selectedIndex = index;
+    });
+  }
+
+  void _endRound() {
+    _timer?.cancel();
+    setState(() {
+      _answered = true;
+      _revealed = true;
+    });
+    _provider.recordAnswer(
+        isCorrect: _selectedIndex == _currentQuestion.correct);
+
+    Future.delayed(_revealDelay, () async {
+      if (!mounted) return;
+      if (_currentRound < _party.totalRounds) {
+        setState(() {
+          _currentRound++;
+          _timeRemaining = _roundSeconds;
+          _answered = false;
+          _revealed = false;
+          _selectedIndex = null;
+        });
+        _startRound();
+      } else {
+        await _finish();
       }
     });
-    if (_timeRemaining == 0) {
-      bool isCorrect = answerIndex ==
-          _questions[(_currentRound - 1) % _questions.length].correct;
+  }
 
-      partyMember.score += isCorrect ? 10 : 0;
-      partyMember.correctAnswers += isCorrect ? 1 : 0;
-      partyMember.totalAnswers += 1;
-      print("isCorrect $isCorrect");
-      Future.delayed(const Duration(seconds: 2), () async {
-        if (!mounted) return;
-        if (_currentRound < _party.totalRounds) {
-          setState(() {
-            print("_currentRound   : $_currentRound");
-            _currentRound++;
-            print("_currentRound incermented  : $_currentRound");
-            _timeRemaining = 30;
-            _answered = false;
-            _selectedAnswer = null;
-            roundStartTime = DateTime.now();
-          });
-          _startTimer();
-        } else {
-          await authService.submitAnswer(partyMember);
-          if (!mounted) return;
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => PartyResultsScreen(rowId: _party.partyId),
-            ),
-          );
-        }
-      });
+  Future<void> _finish() async {
+    try {
+      await _provider.submitAnswer();
+    } catch (e) {
+      debugPrint('PartyQuiz - submit failed: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Could not send your score. Results may be '
+                'incomplete.')));
+      }
     }
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PartyResultsScreen(rowId: _party.partyId),
+      ),
+    );
+  }
+
+  Future<void> _leave() async {
+    _timer?.cancel();
+    try {
+      await _provider.leaveLobby(null);
+    } catch (e) {
+      debugPrint('PartyQuiz - leave failed: $e');
+    }
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (context) => const DashboardScreen()),
+      (route) => false,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    
-    final currentQuestion = _questions[(_currentRound - 1) % _questions.length];
-    final authService = Provider.of<PartyProvider>(context, listen: false);
+    final currentQuestion = _currentQuestion;
     return SafeArea(
       child: PopScope(
           canPop: false,
@@ -143,15 +171,7 @@ class _PartyQuizScreenState extends State<PartyQuizScreen> {
                                 color: Colors.white,
                                 size: 25,
                               ),
-                              onPressed: () async {
-                                await authService.leaveLobby(null);
-                                Navigator.pushAndRemoveUntil(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) => const DashboardScreen()),
-                              (route) => false,
-                            );
-                              },
+                              onPressed: _leave,
                             ),
       
                             const SizedBox(width: 20),
@@ -256,11 +276,12 @@ class _PartyQuizScreenState extends State<PartyQuizScreen> {
                           child: ListView.builder(
                             itemCount: currentQuestion.options.length,
                             itemBuilder: (context, index) {
-                              final option = currentQuestion.options[index];
-                              final isSelected = _selectedAnswer == option;
+                              final option =
+                                  currentQuestion.options[index].toString();
+                              final isSelected = _selectedIndex == index;
                               final isCorrect =
                                   index == currentQuestion.correct;
-                              final showResult = _answered;
+                              final showResult = _revealed;
       
                               Color backgroundColor;
                               if (!showResult) {
@@ -282,12 +303,7 @@ class _PartyQuizScreenState extends State<PartyQuizScreen> {
                               return GestureDetector(
                                 onTap: _answered
                                     ? null
-                                    : () {
-                                        setState(() {
-                                          _selectedAnswer = option;
-                                        });
-                                        _submitAnswer(index);
-                                      },
+                                    : () => _selectAnswer(index),
                                 child: Container(
                                   margin: const EdgeInsets.only(bottom: 12),
                                   decoration: BoxDecoration(
