@@ -1,10 +1,5 @@
 import 'package:pfe_test/features/onboarding/domain/entities/onboarding_question.dart';
 
-<<<<<<< HEAD
-=======
-import 'package:pfe_test/features/onboarding/domain/entities/onboarding_question.dart';
-
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 const List<OnboardingQuestion> _questions = [
   OnboardingQuestion(
     id: 'journey',
@@ -25,11 +20,6 @@ const List<OnboardingQuestion> _questions = [
           nextQuestionId: 'explorer_objective'),
     ],
   ),
-<<<<<<< HEAD
-=======
-
-  
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   OnboardingQuestion(
     id: 'section',
     question: "What is your study track?",
@@ -45,10 +35,6 @@ const List<OnboardingQuestion> _questions = [
           nextQuestionId: 'student_objective_'),
     ],
   ),
-<<<<<<< HEAD
-=======
-
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   OnboardingQuestion(
     id: 'student_milestone',
     question: "What milestone are you currently working towards?",
@@ -63,12 +49,7 @@ const List<OnboardingQuestion> _questions = [
           nextQuestionId: 'student_objective'),
     ],
   ),
-<<<<<<< HEAD
   OnboardingQuestion(
-=======
-
-OnboardingQuestion(
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
     id: 'student_objective_',
     question: "What is your main objective right now?",
     options: [
@@ -82,10 +63,6 @@ OnboardingQuestion(
           nextQuestionId: 'commitment'),
     ],
   ),
-<<<<<<< HEAD
-=======
-
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   OnboardingQuestion(
     id: 'student_objective',
     question: "What is your main objective right now?",
@@ -104,10 +81,6 @@ OnboardingQuestion(
           nextQuestionId: 'commitment'),
     ],
   ),
-<<<<<<< HEAD
-=======
-
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   OnboardingQuestion(
     id: 'exam_range',
     question: "Do you want to select your exam period?",
@@ -120,10 +93,6 @@ OnboardingQuestion(
       OnboardingOption(id: 'no', label: "Skip", nextQuestionId: 'commitment'),
     ],
   ),
-<<<<<<< HEAD
-=======
-
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   OnboardingQuestion(
     id: 'explorer_objective',
     question: "What is your ultimate goal?",
@@ -142,10 +111,6 @@ OnboardingQuestion(
           nextQuestionId: 'student_objective_'),
     ],
   ),
-<<<<<<< HEAD
-=======
-
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   OnboardingQuestion(
     id: 'commitment',
     question: "How much time can you dedicate daily?",

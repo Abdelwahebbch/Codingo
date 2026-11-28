@@ -1,8 +1,5 @@
 import 'package:appwrite/appwrite.dart';
-<<<<<<< HEAD
 import 'package:pfe_test/core/cache/cache_policy.dart';
-=======
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 import 'package:pfe_test/core/constants/appwrite_constants.dart';
 import 'package:pfe_test/core/network/appwrite_database.dart';
 import 'package:pfe_test/core/network/cloud_functions_client.dart';
@@ -17,7 +14,6 @@ class LearningPathRemoteDataSource {
   final CloudFunctionsClient _functions;
 
   Future<LearningPath> getLearningPath(String learningPathId) async {
-<<<<<<< HEAD
     const cache = CachePolicy.userOwned;
     final lpRow = await _db.getRow(
         tableId: Tables.learningPaths, rowId: learningPathId, cache: cache);
@@ -33,17 +29,6 @@ class LearningPathRemoteDataSource {
         tableId: Tables.learningPathMissions,
         queries: [...byPath, Query.limit(100)],
         cache: cache,
-=======
-    final lpRow =
-        await _db.getRow(tableId: Tables.learningPaths, rowId: learningPathId);
-    final byPath = [Query.equal('learningPathId', learningPathId)];
-    final results = await Future.wait([
-      _db.getRows(tableId: Tables.learningPathConcepts, queries: byPath),
-      _db.getRows(tableId: Tables.learningPathMilestones, queries: byPath),
-      _db.getRows(
-        tableId: Tables.learningPathMissions,
-        queries: [...byPath, Query.limit(100)],
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
       ),
     ]);
 
@@ -85,10 +70,7 @@ class LearningPathRemoteDataSource {
       'desc': goals,
       'userId': userId,
     });
-<<<<<<< HEAD
     await _forgetLearningPath();
-=======
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   }
 
   Future<void> requestConceptMissions({
@@ -101,7 +83,6 @@ class LearningPathRemoteDataSource {
       'userId': userId,
       'desc': concept,
     });
-<<<<<<< HEAD
     await _forgetLearningPath();
   }
 
@@ -115,7 +96,5 @@ class LearningPathRemoteDataSource {
     ]) {
       await _db.invalidateCache(table);
     }
-=======
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   }
 }

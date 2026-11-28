@@ -1,13 +1,9 @@
-<<<<<<< HEAD
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
 import 'package:pfe_test/core/presentation/animations/pressable.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
-=======
-import 'package:flutter/material.dart';
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:pfe_test/features/missions/domain/entities/chat_message.dart';
 import 'package:pfe_test/features/missions/domain/entities/mission.dart';
@@ -50,7 +46,6 @@ class _AITutorChatState extends State<AITutorChat> {
   }
 
   @override
-<<<<<<< HEAD
   void dispose() {
     _messageController.dispose();
     super.dispose();
@@ -124,39 +119,10 @@ class _AITutorChatState extends State<AITutorChat> {
           child: ListView.builder(
             controller: widget.scrollController,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-=======
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
-            color: AppTheme.cardColor,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.psychology, color: AppTheme.accentColor),
-              const SizedBox(width: 12),
-              const Text("AI Tutor",
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-              const Spacer(),
-              IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context)),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            controller: widget.scrollController,
-            padding: const EdgeInsets.all(16),
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
             itemCount: _messages.length,
             itemBuilder: (context, index) {
               final msg = _messages[index];
               final isAI = msg.role == "bot";
-<<<<<<< HEAD
               return FadeSlideIn(
                 key: ValueKey('$index-${msg.message.hashCode}'),
                 duration: const Duration(milliseconds: 300),
@@ -194,31 +160,11 @@ class _AITutorChatState extends State<AITutorChat> {
                             ),
                           ),
                         ),
-=======
-              return Align(
-                alignment: isAI ? Alignment.centerLeft : Alignment.centerRight,
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(12),
-                  constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width * 0.7),
-                  decoration: BoxDecoration(
-                    color: isAI ? AppTheme.cardColor : AppTheme.primaryColor,
-                    borderRadius: BorderRadius.circular(15).copyWith(
-                      bottomLeft:
-                          isAI ? Radius.zero : const Radius.circular(15),
-                      bottomRight:
-                          isAI ? const Radius.circular(15) : Radius.zero,
-                    ),
-                  ),
-                  child: MarkdownBody(selectable: true, data: msg.message),
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
                 ),
               );
             },
           ),
         ),
-<<<<<<< HEAD
         SafeArea(
           top: false,
           child: Padding(
@@ -284,61 +230,12 @@ class _AITutorChatState extends State<AITutorChat> {
                 ),
               ],
             ),
-=======
-        Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _messageController,
-                  decoration: InputDecoration(
-                    hintText: "Ask for a hint...",
-                    filled: true,
-                    fillColor: AppTheme.cardColor,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(30),
-                        borderSide: BorderSide.none),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 10),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FloatingActionButton.small(
-                onPressed: () {
-                  if (!isSending && _messageController.text.isNotEmpty) {
-                    setState(() {
-                      isSending = true;
-                    });
-                    _sendMessage();
-                  } else {
-                    null;
-                  }
-                },
-                backgroundColor: _messageController.text.isNotEmpty
-                    ? AppTheme.primaryColor
-                    : Colors.grey,
-                child: !isSending
-                    ? (const Icon(Icons.send, color: Colors.white))
-                    : const Padding(
-                        padding: EdgeInsets.all(10.0),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(Colors.white),
-                        ),
-                      ),
-              ),
-            ],
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
           ),
         ),
       ],
     );
   }
 
-<<<<<<< HEAD
   static const _thinking = 'Thinking ...';
 
   void _sendMessage() async {
@@ -351,18 +248,6 @@ class _AITutorChatState extends State<AITutorChat> {
                 icon: const Icon(Icons.diamond_outlined,
                     color: AppTheme.accentColor),
                 title: const Text("Out of AI points"),
-=======
-  void _sendMessage() async {
-    final dataProvider = Provider.of<ProgressProvider>(context, listen: false);
-    if (dataProvider.progress.totalPoints <= 0) {
-      isSending = false;
-      showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-                title: const Text(
-                  "Out of Ai Points",
-                ),
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
                 content: const Text("Keep playing to earn more points ;)"),
                 actions: [
                   TextButton(
@@ -372,7 +257,6 @@ class _AITutorChatState extends State<AITutorChat> {
               ));
       return;
     }
-<<<<<<< HEAD
     final question = _messageController.text.trim();
     if (question.isEmpty) {
       setState(() => isSending = false);
@@ -400,24 +284,12 @@ class _AITutorChatState extends State<AITutorChat> {
       _scrollToBottom();
       return;
     }
-=======
-    if (_messageController.text.isEmpty) return;
-    final question = _messageController.text;
-    setState(() {
-      _messages.add(ChatMessage(role: "user", message: question));
-      _messages.add(const ChatMessage(role: "bot", message: "Thinking ..."));
-    });
-    _messageController.clear();
-    _scrollToBottom();
-    final answer = await dataProvider.askTutor(widget.mission, question);
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
     if (!mounted) return;
     setState(() {
       _messages.removeLast();
       _messages.add(ChatMessage(role: "bot", message: answer));
       isSending = false;
     });
-<<<<<<< HEAD
     _scrollToBottom();
     try {
       await dataProvider.updateMissionAiPoints(widget.mission.id);
@@ -426,11 +298,6 @@ class _AITutorChatState extends State<AITutorChat> {
     } catch (e) {
       debugPrint('AITutorChat - saving the conversation failed: $e');
     }
-=======
-    await dataProvider.updateMissionAiPoints(widget.mission.id);
-    await dataProvider.addToConversation(_mission, "user", question);
-    await dataProvider.addToConversation(_mission, "bot", answer);
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   }
 
   void _scrollToBottom() {
@@ -445,7 +312,6 @@ class _AITutorChatState extends State<AITutorChat> {
     });
   }
 }
-<<<<<<< HEAD
 
 class _Bubble extends StatelessWidget {
   const _Bubble({required this.isAI, required this.child});
@@ -530,5 +396,3 @@ class _TypingDotsState extends State<_TypingDots>
     );
   }
 }
-=======
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042

@@ -1,7 +1,4 @@
-<<<<<<< HEAD
 import 'package:cached_network_image/cached_network_image.dart';
-=======
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 import 'package:flutter/material.dart';
 import 'package:pfe_test/core/presentation/animations/pressable.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
@@ -55,19 +52,12 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-<<<<<<< HEAD
                 CachedNetworkImage(
                   imageUrl:
                       "https://developers.google.com/identity/images/g-logo.png",
                   height: 22,
                   fadeInDuration: Duration.zero,
                   errorWidget: (_, __, ___) =>
-=======
-                Image.network(
-                  "https://developers.google.com/identity/images/g-logo.png",
-                  height: 22,
-                  errorBuilder: (_, __, ___) =>
->>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
                       const Icon(Icons.g_mobiledata, size: 28),
                 ),
                 const SizedBox(width: 12),
