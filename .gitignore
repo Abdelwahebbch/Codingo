@@ -52,4 +52,4 @@ android/app/build.gradle.kts
 /EmailTemplates
 /pubspec.lock
 
-/store-assets
+/store_assets
