@@ -60,7 +60,9 @@ void main() {
             hostId: 'someone-else',
             hostName: 'Other')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400)); // fade-out
     expect(find.text('Open party'), findsNothing);
+    expect(find.text('No parties available right now'), findsOneWidget);
   });
 
   testWidgets('joining a party that no longer exists shows an error',

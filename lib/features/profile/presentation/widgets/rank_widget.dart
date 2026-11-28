@@ -51,7 +51,7 @@ class RankWidget extends StatelessWidget {
     ];
 
     int index = (elo < 2200) ? (elo) ~/ 100 : 22;
-    index = (index<1)? 1 : index ; 
+    index = (index < 1) ? 1 : index;
     String image = "assets/icon/$index.png";
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -65,19 +65,23 @@ class RankWidget extends StatelessWidget {
           Center(
               child: Text(
             elos[index - 1],
-            style: TextStyle(fontSize: 30, color: isDark ? Colors.white : Colors.black87),
+            style: TextStyle(
+                fontSize: 30, color: isDark ? Colors.white : Colors.black87),
           )),
-          if(showBar)
-        const SizedBox(
-          height: 20,
-        ),
+        if (showBar)
+          const SizedBox(
+            height: 20,
+          ),
         if (index < 22 && showBar)
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: LinearProgressIndicator(
               value: (elo % 100) / 100,
-              backgroundColor: isDark ?Colors.white.withValues(alpha: 0.2) :const Color.fromARGB(255, 168, 168, 168),
-              valueColor:  AlwaysStoppedAnimation<Color>(isDark ? Colors.white : Colors.black87),
+              backgroundColor: isDark
+                  ? Colors.white.withValues(alpha: 0.2)
+                  : const Color.fromARGB(255, 168, 168, 168),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                  isDark ? Colors.white : Colors.black87),
               minHeight: 10,
             ),
           ),
@@ -87,12 +91,14 @@ class RankWidget extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                 Text(
+                Text(
                   "Elo Progress",
-                  style: TextStyle(color: isDark ? Colors.white : Colors.black87),
+                  style:
+                      TextStyle(color: isDark ? Colors.white : Colors.black87),
                 ),
                 Text("${elo % 100}/100",
-                    style:  TextStyle(color: isDark ? Colors.white : Colors.black87)),
+                    style: TextStyle(
+                        color: isDark ? Colors.white : Colors.black87)),
               ],
             ),
           ),
@@ -101,11 +107,12 @@ class RankWidget extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text("Top #$rank",
-                  style: const TextStyle(color: Colors.white, fontSize: 30)),
+                  style: TextStyle(
+                      color: isDark ? Colors.white : Colors.black87,
+                      fontSize: 30)),
             ],
           )
       ],
     );
   }
 }
-

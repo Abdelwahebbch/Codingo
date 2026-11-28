@@ -317,7 +317,8 @@ class PartyProvider with ChangeNotifier {
       _watchParties.publicParties(currentUserId);
 
   /// Changes to the current party row (start, reset, deletion).
-  Stream<EntityChange<Party>> watchParty() => _watchParties.party(party.partyId);
+  Stream<EntityChange<Party>> watchParty() =>
+      _watchParties.party(party.partyId);
 
   /// Members joining, leaving and toggling ready in the current party.
   Stream<EntityChange<PartyMember>> watchMembers() =>

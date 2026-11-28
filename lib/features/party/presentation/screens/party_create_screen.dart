@@ -124,7 +124,7 @@ class _PartyCreateScreenState extends State<PartyCreateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final themeManager = Provider.of<ThemeManager>(context,listen: true);
+    final themeManager = Provider.of<ThemeManager>(context, listen: true);
     final isDark = themeManager.themeMode == ThemeMode.dark;
     return SafeArea(
       child: Scaffold(
@@ -141,7 +141,8 @@ class _PartyCreateScreenState extends State<PartyCreateScreen> {
                 Text(
                   'Party Name',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,color: isDark ? Colors.white : Colors.black87,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : Colors.black87,
                       ),
                 ),
                 const SizedBox(height: 10),
@@ -157,12 +158,10 @@ class _PartyCreateScreenState extends State<PartyCreateScreen> {
                     ),
                     prefixIcon: const Icon(Icons.group),
                     filled: true,
-                    fillColor: isDark ? AppTheme.cardColor :Colors.white,
-                    
+                    fillColor: isDark ? AppTheme.cardColor : Colors.white,
                   ),
                 ),
                 const SizedBox(height: 30),
-      
                 Text(
                   'Maximum Members: $_maxMembers',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -182,7 +181,6 @@ class _PartyCreateScreenState extends State<PartyCreateScreen> {
                   },
                 ),
                 const SizedBox(height: 30),
-      
                 Text(
                   'Difficulty Level',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -226,7 +224,6 @@ class _PartyCreateScreenState extends State<PartyCreateScreen> {
                   ),
                 ),
                 const SizedBox(height: 30),
-      
                 Text(
                   'Game Mode',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -269,7 +266,6 @@ class _PartyCreateScreenState extends State<PartyCreateScreen> {
                   ),
                 ),
                 const SizedBox(height: 30),
-      
                 Text(
                   'Total Rounds: $_totalRounds',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -300,7 +296,6 @@ class _PartyCreateScreenState extends State<PartyCreateScreen> {
                       });
                     }),
                 const SizedBox(height: 40),
-      
                 SizedBox(
                   width: double.infinity,
                   height: 56,
@@ -313,14 +308,14 @@ class _PartyCreateScreenState extends State<PartyCreateScreen> {
                       ),
                     ),
                     child: isStarting
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.grey,
-                          ))
-                      : const Text(
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.grey,
+                            ))
+                        : const Text(
                             'Create Party',
                             style: TextStyle(
                               fontSize: 16,

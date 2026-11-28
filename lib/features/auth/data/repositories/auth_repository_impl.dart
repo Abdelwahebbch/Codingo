@@ -20,7 +20,8 @@ class AuthRepositoryImpl implements AuthRepository {
         await _remote.createEmailSession(email: email, password: password);
       } on AppwriteException catch (e) {
         if (e.type != 'user_session_already_exists') rethrow;
-        debugPrint('AuthRepository.signIn - session already active, reusing it');
+        debugPrint(
+            'AuthRepository.signIn - session already active, reusing it');
       }
     });
   }
