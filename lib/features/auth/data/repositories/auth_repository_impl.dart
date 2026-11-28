@@ -1,17 +1,49 @@
 import 'package:appwrite/appwrite.dart';
 import 'package:flutter/foundation.dart';
+import 'package:pfe_test/core/cache/cache_manager.dart';
 import 'package:pfe_test/core/error/appwrite_error_mapper.dart';
 import 'package:pfe_test/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:pfe_test/features/auth/domain/entities/app_user.dart';
 import 'package:pfe_test/features/auth/domain/repositories/auth_repository.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl(this._remote);
+  AuthRepositoryImpl(this._remote, [this._cache]);
 
   final AuthRemoteDataSource _remote;
 
+  /// Remembers the signed-in user so the app can start offline; wiped on
+  /// sign-out together with all other cached data.
+  final CacheManager? _cache;
+  static const _userKey = 'auth|user';
+
   @override
-  Future<AppUser?> getCurrentUser() => guardAppwrite(_remote.getCurrentUser);
+  Future<AppUser?> getCurrentUser() {
+    return guardAppwrite(() async {
+      try {
+        final user = await _remote.getCurrentUser();
+        if (user == null) {
+          await _cache?.removeValue(_userKey);
+        } else {
+          await _cache?.writeValue(_userKey,
+              {'id': user.id, 'email': user.email, 'name': user.name});
+        }
+        return user;
+      } catch (e) {
+        if (isOfflineError(e)) {
+          final cached = await _cache?.readValue(_userKey);
+          if (cached is Map<String, dynamic>) {
+            debugPrint('AuthRepository - offline, using the cached user');
+            return AppUser(
+              id: cached['id'] as String,
+              email: cached['email'] as String,
+              name: cached['name'] as String,
+            );
+          }
+        }
+        rethrow;
+      }
+    });
+  }
 
   @override
   Future<void> signIn({required String email, required String password}) {
@@ -43,5 +75,12 @@ class AuthRepositoryImpl implements AuthRepository {
       guardAppwrite(_remote.createOAuthGoogleSession);
 
   @override
-  Future<void> signOut() => guardAppwrite(_remote.deleteCurrentSession);
+  Future<void> signOut() async {
+    try {
+      await guardAppwrite(_remote.deleteCurrentSession);
+    } finally {
+      // Never leave one user's data on the device for the next one.
+      await _cache?.clear();
+    }
+  }
 }

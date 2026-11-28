@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
 import 'package:pfe_test/core/presentation/animations/pressable.dart';
@@ -374,15 +375,11 @@ class ResourceThumbnail extends StatelessWidget {
     return Container(
       height: height,
       color: context.colors.surfaceContainerHigh,
-      child: Image.network(
-        url,
+      child: CachedNetworkImage(
+        imageUrl: url,
         fit: BoxFit.cover,
-        frameBuilder: (context, child, frame, sync) => AnimatedOpacity(
-          opacity: sync || frame != null ? 1 : 0,
-          duration: const Duration(milliseconds: 400),
-          child: child,
-        ),
-        errorBuilder: (_, __, ___) => Center(
+        fadeInDuration: const Duration(milliseconds: 400),
+        errorWidget: (_, __, ___) => Center(
           child: Icon(Icons.image_not_supported_outlined,
               color: context.colors.onSurfaceVariant),
         ),

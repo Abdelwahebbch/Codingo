@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:pfe_test/core/presentation/animations/pressable.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
@@ -327,7 +328,9 @@ class GradientAvatar extends StatelessWidget {
         child: CircleAvatar(
           radius: radius,
           backgroundColor: AppTheme.primaryColor,
-          backgroundImage: hasImage ? NetworkImage(imageUrl!) : null,
+          // Avatars are cached on disk, so they show instantly and offline.
+          backgroundImage:
+              hasImage ? CachedNetworkImageProvider(imageUrl!) : null,
           child: hasImage
               ? null
               : Icon(Icons.person, color: Colors.white, size: radius),

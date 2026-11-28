@@ -31,7 +31,8 @@ abstract final class Tables {
 
 /// URLs of the Appwrite cloud functions.
 abstract final class CloudFunctionUrls {
-  static const String aiTutor = 'https://698a84430024b427a4a4.fra.appwrite.run/';
+  static const String aiTutor =
+      'https://698a84430024b427a4a4.fra.appwrite.run/';
   static const String createCustomMissions =
       'https://6995ccc5002bc1b94906.fra.appwrite.run/';
   static const String createLearningPath =

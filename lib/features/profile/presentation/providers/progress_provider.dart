@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:pfe_test/core/cache/cache_manager.dart';
 import 'package:pfe_test/features/auth/domain/entities/app_user.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
 import 'package:pfe_test/features/learning_path/domain/entities/learning_path.dart';
@@ -36,7 +37,9 @@ class ProgressProvider extends ChangeNotifier {
     required RecordMissionFailure recordMissionFailure,
     required SaveLearningPath saveLearningPath,
     required CompleteLearningPathMission completeLearningPathMission,
-  })  : _authProvider = authProvider,
+    CacheManager? cache,
+  })  : _cache = cache,
+        _authProvider = authProvider,
         _loadUserSession = loadUserSession,
         _completeOnboarding = completeOnboarding,
         _updateUserGoals = updateUserGoals,
@@ -64,6 +67,7 @@ class ProgressProvider extends ChangeNotifier {
   }
 
   final AuthProvider _authProvider;
+  final CacheManager? _cache;
   final LoadUserSession _loadUserSession;
   final CompleteOnboarding _completeOnboarding;
   final UpdateUserGoals _updateUserGoals;
@@ -163,6 +167,13 @@ class ProgressProvider extends ChangeNotifier {
   }
 
   /// Reloads the profile, missions, goals and learning path.
+  /// Reloads the session from the network, bypassing cached data (for
+  /// pull-to-refresh). Throws when offline; the current data is kept.
+  Future<void> refresh() {
+    final cache = _cache;
+    return cache == null ? getUserInfo() : cache.fresh(getUserInfo);
+  }
+
   Future<void> getUserInfo() async {
     try {
       final session = await _loadUserSession(LoadUserSessionParams(
@@ -204,7 +215,8 @@ class ProgressProvider extends ChangeNotifier {
   }
 
   Future<void> updateUserGoals(Map<String, String> data) async {
-    await _updateUserGoals(UpdateUserGoalsParams(userId: _userId, answers: data));
+    await _updateUserGoals(
+        UpdateUserGoalsParams(userId: _userId, answers: data));
     userGoals = data;
     notifyListeners();
   }
@@ -223,13 +235,14 @@ class ProgressProvider extends ChangeNotifier {
   }
 
   Future<void> updateXp(int xp) async {
-    final future =
-        _addExperience(AddPointsParams(userId: _userId, user: progress, points: xp));
+    final future = _addExperience(
+        AddPointsParams(userId: _userId, user: progress, points: xp));
     notifyListeners();
     await future;
   }
 
-  Future<void> updateProfile(String imagePath, String userName, String bio) async {
+  Future<void> updateProfile(
+      String imagePath, String userName, String bio) async {
     await _updateProfile(UpdateProfileParams(
       userId: _userId,
       user: progress,
@@ -242,9 +255,7 @@ class ProgressProvider extends ChangeNotifier {
 
   Future<void> updateLanguageSelected(String languageSelected) async {
     await _updateProgrammingLanguage(UpdateProgrammingLanguageParams(
-        userId: _userId,
-        user: progress,
-        language: languageSelected));
+        userId: _userId, user: progress, language: languageSelected));
     notifyListeners();
   }
 
@@ -258,8 +269,8 @@ class ProgressProvider extends ChangeNotifier {
 
   /// Grades [answer] (locally or by the AI, depending on the mission).
   Future<bool> checkAnswer(Mission mission, Object? answer) {
-    return _checkMissionAnswer(
-        CheckMissionAnswerParams(user: progress, mission: mission, answer: answer));
+    return _checkMissionAnswer(CheckMissionAnswerParams(
+        user: progress, mission: mission, answer: answer));
   }
 
   /// Performance rate of the current attempt at [mission].
@@ -278,8 +289,7 @@ class ProgressProvider extends ChangeNotifier {
 
   Future<void> addToConversation(Mission mission, String role, String message) {
     return _appendConversationMessage(AppendConversationMessageParams(
-        mission: mission,
-        message: ChatMessage(role: role, message: message)));
+        mission: mission, message: ChatMessage(role: role, message: message)));
   }
 
   /// Records a solved daily mission. [solution] is the code or output to

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:appwrite/appwrite.dart';
 import 'package:pfe_test/core/error/failures.dart';
 
@@ -10,8 +12,16 @@ Future<T> guardAppwrite<T>(Future<T> Function() action) async {
   }
 }
 
+/// Whether [error] means the backend could not be reached. The SDK wraps
+/// socket and HTTP client errors in an [AppwriteException] without a code.
+bool isOfflineError(Object error) =>
+    error is NetworkFailure ||
+    error is TimeoutException ||
+    (error is AppwriteException && (error.code == null || error.code == 0));
+
 Failure mapAppwriteException(AppwriteException e) {
   final message = e.message ?? 'Appwrite error';
+  if (isOfflineError(e)) return NetworkFailure(message);
   switch (e.code) {
     case 401:
       return UnauthorizedFailure(message);

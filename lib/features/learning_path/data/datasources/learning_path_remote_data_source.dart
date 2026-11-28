@@ -1,4 +1,5 @@
 import 'package:appwrite/appwrite.dart';
+import 'package:pfe_test/core/cache/cache_policy.dart';
 import 'package:pfe_test/core/constants/appwrite_constants.dart';
 import 'package:pfe_test/core/network/appwrite_database.dart';
 import 'package:pfe_test/core/network/cloud_functions_client.dart';
@@ -13,15 +14,21 @@ class LearningPathRemoteDataSource {
   final CloudFunctionsClient _functions;
 
   Future<LearningPath> getLearningPath(String learningPathId) async {
-    final lpRow =
-        await _db.getRow(tableId: Tables.learningPaths, rowId: learningPathId);
+    const cache = CachePolicy.userOwned;
+    final lpRow = await _db.getRow(
+        tableId: Tables.learningPaths, rowId: learningPathId, cache: cache);
     final byPath = [Query.equal('learningPathId', learningPathId)];
     final results = await Future.wait([
-      _db.getRows(tableId: Tables.learningPathConcepts, queries: byPath),
-      _db.getRows(tableId: Tables.learningPathMilestones, queries: byPath),
+      _db.getRows(
+          tableId: Tables.learningPathConcepts, queries: byPath, cache: cache),
+      _db.getRows(
+          tableId: Tables.learningPathMilestones,
+          queries: byPath,
+          cache: cache),
       _db.getRows(
         tableId: Tables.learningPathMissions,
         queries: [...byPath, Query.limit(100)],
+        cache: cache,
       ),
     ]);
 
@@ -63,6 +70,7 @@ class LearningPathRemoteDataSource {
       'desc': goals,
       'userId': userId,
     });
+    await _forgetLearningPath();
   }
 
   Future<void> requestConceptMissions({
@@ -75,5 +83,18 @@ class LearningPathRemoteDataSource {
       'userId': userId,
       'desc': concept,
     });
+    await _forgetLearningPath();
+  }
+
+  /// The cloud functions above write learning path rows directly.
+  Future<void> _forgetLearningPath() async {
+    for (final table in const [
+      Tables.learningPaths,
+      Tables.learningPathConcepts,
+      Tables.learningPathMilestones,
+      Tables.learningPathMissions,
+    ]) {
+      await _db.invalidateCache(table);
+    }
   }
 }

@@ -1,4 +1,5 @@
 import 'package:appwrite/appwrite.dart';
+import 'package:pfe_test/core/cache/cache_policy.dart';
 import 'package:pfe_test/core/constants/appwrite_constants.dart';
 import 'package:pfe_test/core/network/appwrite_database.dart';
 import 'package:pfe_test/features/missions/data/models/mission_model.dart';
@@ -19,6 +20,7 @@ class MissionRemoteDataSource {
         Query.createdBefore('${day}T23:59:59Z'),
         Query.orderDesc('\$createdAt'),
       ],
+      cache: CachePolicy.fresh,
     );
     return response.rows.map(MissionModel.fromRow).toList();
   }
@@ -34,6 +36,7 @@ class MissionRemoteDataSource {
         Query.equal('user_category', journey),
         Query.equal('language', language),
       ],
+      cache: CachePolicy.reference,
     );
     for (final row in templates.rows) {
       await _db.createRow(

@@ -27,7 +27,12 @@ class ConflictFailure extends Failure {
   const ConflictFailure([super.message = 'Already exists']);
 }
 
-/// Any other backend or network error.
+/// The device could not reach the backend (offline, timeout).
+class NetworkFailure extends Failure {
+  const NetworkFailure([super.message = 'No internet connection']);
+}
+
+/// Any other backend error.
 class ServerFailure extends Failure {
   const ServerFailure([super.message = 'Server error']);
 }

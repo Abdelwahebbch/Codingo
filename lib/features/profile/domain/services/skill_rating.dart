@@ -18,8 +18,7 @@ abstract final class SkillRating {
     required int missionPoints,
     required double score,
   }) {
-    final expected =
-        1 / (1 + pow(10, (missionDifficulty - currentRate) / 4));
+    final expected = 1 / (1 + pow(10, (missionDifficulty - currentRate) / 4));
     final k = 0.3 * (1 + 0.5 * (missionDifficulty / 10));
     final adjustedScore = score * (1 + 0.1 * (missionPoints / 2500));
     final delta = k * (adjustedScore - expected);

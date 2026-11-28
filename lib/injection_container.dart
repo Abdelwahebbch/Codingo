@@ -1,4 +1,6 @@
 import 'package:get_it/get_it.dart';
+import 'package:pfe_test/core/cache/cache_manager.dart';
+import 'package:pfe_test/core/cache/cache_store.dart';
 import 'package:pfe_test/core/network/appwrite_database.dart';
 import 'package:pfe_test/core/network/appwrite_service.dart';
 import 'package:pfe_test/core/network/cloud_functions_client.dart';
@@ -61,7 +63,9 @@ void initDependencies() {
 void _core() {
   sl
     ..registerLazySingleton(AppwriteService.new)
-    ..registerLazySingleton(() => AppwriteDatabase(sl()))
+    ..registerLazySingleton<CacheStore>(PersistentCacheStore.new)
+    ..registerLazySingleton(() => CacheManager(sl()))
+    ..registerLazySingleton(() => AppwriteDatabase(sl(), sl()))
     ..registerLazySingleton(CloudFunctionsClient.new);
 }
 
@@ -81,7 +85,8 @@ void _dataSources() {
 
 void _repositories() {
   sl
-    ..registerLazySingleton<AuthRepository>(() => AuthRepositoryImpl(sl()))
+    ..registerLazySingleton<AuthRepository>(
+        () => AuthRepositoryImpl(sl(), sl()))
     ..registerLazySingleton<ProfileRepository>(
         () => ProfileRepositoryImpl(sl()))
     ..registerLazySingleton<MissionRepository>(
@@ -183,6 +188,7 @@ void _providers() {
           recordMissionFailure: sl(),
           saveLearningPath: sl(),
           completeLearningPathMission: sl(),
+          cache: sl(),
         ))
     ..registerLazySingleton(() => PartyProvider(
           authProvider: sl(),

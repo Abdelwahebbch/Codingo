@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:dropdown_button2/dropdown_button2.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:pfe_test/core/constants/appwrite_constants.dart';
 import 'package:image_picker/image_picker.dart';
@@ -32,7 +33,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String pickedPath = "";
   String dataBasePickedPath = "";
   List<String> profile = [];
-  NetworkImage? dataBaseImage;
+  ImageProvider? dataBaseImage;
   bool isPickedPath = true;
   bool isDataBasePickedPath = true;
   final TextEditingController _emailController = TextEditingController();
@@ -169,8 +170,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       isPickedPath = true;
       isDataBasePickedPath = false;
     } else if (dataBasePickedPath.isNotEmpty) {
-      dataBaseImage =
-          NetworkImage(AppwriteConstants.avatarUrl(dataBasePickedPath));
+      dataBaseImage = CachedNetworkImageProvider(
+          AppwriteConstants.avatarUrl(dataBasePickedPath));
       icon = null;
       isDataBasePickedPath = true;
       isPickedPath = false;

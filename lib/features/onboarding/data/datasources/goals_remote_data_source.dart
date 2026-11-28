@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:pfe_test/core/cache/cache_policy.dart';
 import 'package:pfe_test/core/constants/appwrite_constants.dart';
 import 'package:pfe_test/core/network/appwrite_database.dart';
 import 'package:pfe_test/features/onboarding/domain/entities/user_goals.dart';
@@ -10,7 +11,8 @@ class GoalsRemoteDataSource {
   final AppwriteDatabase _db;
 
   Future<UserGoals> getGoals(String userId) async {
-    final row = await _db.getRow(tableId: Tables.userGoals, rowId: userId);
+    final row = await _db.getRow(
+        tableId: Tables.userGoals, rowId: userId, cache: CachePolicy.userOwned);
     return UserGoals(
       answers: jsonDecode(row.data['prompt']) as Map<String, dynamic>,
       rate: (row.data['rate'] as num) / 1,
