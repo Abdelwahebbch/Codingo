@@ -350,14 +350,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     dropdownStyleData: _dropdownMenuStyle,
                                     hint: newUserGoalsValues.isEmpty
                                         ? Text(
-                                            userGoalsValues[index],
+                                            displayAnswer(
+                                                userGoalsValues[index]),
                                             style: TextStyle(
                                                 color: isDark
                                                     ? Colors.white
                                                     : Colors.black),
                                           )
                                         : Text(
-                                            newUserGoalsValues[index],
+                                            displayAnswer(
+                                                newUserGoalsValues[index]),
                                             style: TextStyle(
                                                 color: isDark
                                                     ? Colors.white
@@ -372,13 +374,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                                 : option.label ==
                                                     newUserGoalsValues[index])
                                             ? Text(
-                                                option.label,
+                                                option.text,
                                                 style: const TextStyle(
                                                     color:
                                                         AppTheme.primaryColor),
                                               )
                                             : Text(
-                                                option.label,
+                                                option.text,
                                                 style: TextStyle(
                                                     color: isDark
                                                         ? Colors.white
@@ -516,7 +518,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 return DropdownMenuItem<String>(
                                   value: option.label,
                                   child: Text(
-                                    option.label,
+                                    option.text,
                                     style: TextStyle(
                                         color: isDark
                                             ? Colors.white

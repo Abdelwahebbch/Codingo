@@ -6,6 +6,7 @@ import 'package:pfe_test/core/presentation/animations/pressable.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/dashboard/presentation/screens/dashboard_screen.dart';
+import 'package:pfe_test/features/onboarding/domain/services/onboarding_flow.dart';
 
 class LanguageSelectionScreen extends StatefulWidget {
   final Map<String, String> answers;
@@ -51,31 +52,14 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
   ];
   bool isLoading = false;
 
+  /// Suggested from the onboarding answers; preselected when present.
+  late final LanguageRecommendation? _recommendation =
+      recommendLanguage(widget.answers);
+
   @override
   void initState() {
     super.initState();
-    if (widget.answers["journey"] == "High School Student") {
-      if (widget.answers["student_objective_"] == "Learn the basics") {
-        selectedLanguage = "Python";
-      }
-    }
-    if (widget.answers["journey"] == "Self-Taught Explorer") {
-      if (widget.answers["explorer_objective"] ==
-          "Build my own apps or websites") {
-        if (widget.answers["student_objective_"] == "Learn the basics_") {
-          languages.removeAt(0);
-          selectedLanguage = "JavaScript";
-        }
-      } else if (widget.answers["explorer_objective"] ==
-          "Start a career in tech") {
-        widget.answers["student_objective_"] = "Learn the basics";
-        selectedLanguage = "Python";
-      } else {
-        if (widget.answers["student_objective_"] == "Learn the basics") {
-          selectedLanguage = "Python";
-        }
-      }
-    }
+    selectedLanguage = _recommendation?.language;
   }
 
   Future<void> _start() async {
@@ -102,6 +86,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     final textTheme = context.theme.textTheme;
+    final recommendation = _recommendation;
     return Scaffold(
       body: AmbientBackground(
         child: SafeArea(
@@ -119,7 +104,39 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                   child: Text('Pick the language you want to learn with',
                       style: textTheme.bodyMedium),
                 ),
-                const SizedBox(height: 28),
+                if (recommendation != null) ...[
+                  const SizedBox(height: 16),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 120),
+                    child: AppCard(
+                      padding: const EdgeInsets.all(14),
+                      borderColor: AppTheme.accentColor.withValues(alpha: 0.5),
+                      child: Row(
+                        children: [
+                          const IconBadge(
+                              icon: Icons.auto_awesome_rounded,
+                              color: AppTheme.accentColor,
+                              size: 38),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text.rich(
+                              TextSpan(children: [
+                                TextSpan(
+                                    text:
+                                        'We suggest ${recommendation.language}: ',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700)),
+                                TextSpan(text: '${recommendation.reason}.'),
+                              ]),
+                              style: textTheme.bodyMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
                 Expanded(
                   child: GridView.builder(
                     physics: const BouncingScrollPhysics(),
@@ -194,6 +211,18 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                                     ],
                                   ),
                                 ),
+                                if (lang['name'] == recommendation?.language)
+                                  Positioned(
+                                    top: 10,
+                                    left: 10,
+                                    child: Pill(
+                                      label: 'Recommended',
+                                      icon: Icons.auto_awesome_rounded,
+                                      color: isSelected
+                                          ? Colors.white
+                                          : AppTheme.accentColor,
+                                    ),
+                                  ),
                                 if (isSelected)
                                   const Positioned(
                                     top: 10,

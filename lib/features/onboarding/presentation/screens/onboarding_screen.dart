@@ -7,6 +7,7 @@ import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/onboarding/domain/entities/onboarding_question.dart';
 import 'package:pfe_test/features/dashboard/presentation/screens/dashboard_screen.dart';
+import 'package:pfe_test/features/onboarding/domain/services/onboarding_flow.dart';
 import 'package:pfe_test/features/onboarding/domain/usecases/onboarding_usecases.dart';
 import 'package:pfe_test/injection_container.dart';
 
@@ -24,7 +25,6 @@ class _SmartOnboardingScreenState extends State<OnboardingScreen> {
   final Map<String, String> _answers = {};
   DateTime? startDate;
   DateTime? endDate;
-  int questionsLen = 1;
   bool _isLoading = false;
   bool isLanching = false;
 
@@ -37,20 +37,7 @@ class _SmartOnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _handleOptionSelect(OnboardingOption option) async {
-    switch (option.id) {
-      case "hs_student":
-        questionsLen = 5;
-        break;
-      case "uni_student":
-        questionsLen = 5;
-        break;
-
-      case "explorer":
-        questionsLen = 4;
-        break;
-      default:
-    }
-    if (option.label.contains("Select range")) {
+    if (option.id == "select") {
       final DateTimeRange? selectedRange = await showDateRangePicker(
         context: context,
         firstDate: DateTime(2025),
@@ -102,7 +89,7 @@ class _SmartOnboardingScreenState extends State<OnboardingScreen> {
     final Map<String, String> answers = {
       "journey": "Self-Taught Explorer",
       "explorer_objective": "Just exploring for fun",
-      "student_objective_": "Learn the basics",
+      "student_objective_": "Learn the basics_",
       "commitment": "☕ 15-30 min"
     };
     setState(() {
@@ -145,7 +132,10 @@ class _SmartOnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final progress = (_history.length / questionsLen).clamp(0.0, 1.0);
+    // Answered so far plus the longest way to the end from here.
+    final totalSteps =
+        _history.length + remainingSteps(questions, _currentQuesId);
+    final progress = (_history.length / totalSteps).clamp(0.0, 1.0);
     final textTheme = context.theme.textTheme;
     return Scaffold(
       body: AmbientBackground(
@@ -172,7 +162,7 @@ class _SmartOnboardingScreenState extends State<OnboardingScreen> {
                       ),
                       Expanded(
                         child: Text(
-                          'Step ${_history.length + 1} of $questionsLen',
+                          'Step ${_history.length + 1} of $totalSteps',
                           textAlign: TextAlign.center,
                           style: textTheme.bodyMedium
                               ?.copyWith(fontWeight: FontWeight.w600),
@@ -278,7 +268,7 @@ class _SmartOnboardingScreenState extends State<OnboardingScreen> {
       child: Row(
         children: [
           Expanded(
-            child: Text(option.label,
+            child: Text(option.text,
                 style: context.theme.textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.w600)),
           ),

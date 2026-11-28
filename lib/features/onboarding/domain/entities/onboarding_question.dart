@@ -18,8 +18,16 @@ class OnboardingOption {
   });
 
   final String id;
+
+  /// The stored answer. A trailing "_" only keeps it unique across
+  /// questions; use [text] to display it.
   final String label;
+
+  String get text => displayAnswer(label);
 
   /// The question to show next, or `null` when this answer ends the flow.
   final String? nextQuestionId;
 }
+
+/// A stored answer as shown to the user (without the uniqueness "_").
+String displayAnswer(String label) => label.replaceAll(RegExp(r'_+$'), '');
