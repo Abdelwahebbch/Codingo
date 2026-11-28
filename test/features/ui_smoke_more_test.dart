@@ -174,10 +174,10 @@ void main() {
 
       testWidgets('onboarding flow and language selection', (tester) async {
         await pump(tester, const OnboardingScreen());
-        expect(find.text('Step 1 of 1'), findsOneWidget);
+        expect(find.text('Step 1 of 9'), findsOneWidget);
         await tester.tap(find.text('High School Student'));
         await settle(tester, seconds: 1);
-        expect(find.text('Step 2 of 5'), findsOneWidget);
+        expect(find.text('Step 2 of 8'), findsOneWidget);
         await tester.tap(find.byTooltip('Back'));
         await settle(tester, seconds: 1);
         expect(find.text('High School Student'), findsOneWidget);
@@ -191,6 +191,8 @@ void main() {
               'student_objective_': 'Learn the basics',
             })));
         expect(find.text('START LEARNING'), findsOneWidget);
+        expect(find.text('Recommended'), findsOneWidget);
+        expect(find.textContaining('We suggest Python'), findsOneWidget);
         await unmount(tester);
       });
 
