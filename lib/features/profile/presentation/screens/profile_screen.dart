@@ -1,157 +1,184 @@
 import 'package:flutter/material.dart';
-import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
-import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
+import 'package:pfe_test/core/constants/appwrite_constants.dart';
+import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
+import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
+import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
 import 'package:pfe_test/features/auth/presentation/screens/login_screen.dart';
+import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
+import 'package:pfe_test/features/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:pfe_test/features/profile/presentation/widgets/rank_widget.dart';
 import 'package:provider/provider.dart';
 
-class ProfileScreen extends StatefulWidget {
+class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
-}
-
-class _ProfileScreenState extends State<ProfileScreen> {
-  late int rank;
-  bool isReady = true;
-
-  Future<void> getRank() async {
-    final authService = Provider.of<ProgressProvider>(context, listen: false);
-    rank =  authService.progress.rank;
-    setState(() {
-      isReady = true;
-    });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    final authService = Provider.of<ProgressProvider>(context, listen: false);
-
-    rank =  authService.progress.rank;
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final authService = Provider.of<ProgressProvider>(context);
+    final progress = context.watch<ProgressProvider>().progress;
+    final auth = context.watch<AuthProvider>();
+    final user = auth.currentUser;
+    final textTheme = context.theme.textTheme;
 
-    final auth = Provider.of<AuthProvider>(context);
-    final user = authService.authProvider.currentUser;
-    final String userImage = authService.progress.imageId;
-
-    NetworkImage dataBaseImage = NetworkImage(
-        'https://fra.cloud.appwrite.io/v1/storage/buckets/69891b1d0012c9a7e862/files/$userImage/view?project=697295e70021593c3438&mode=admin');
-    if (!isReady) {
-      return const SafeArea(
-          child: Scaffold(
-        body: Center(
-            child: SizedBox(
-                height: 20,
-                width: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                ))),
-      ));
-    }
-    return SafeArea(
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text("Profile"),
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.logout),
-              onPressed: () async {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  (route) => false,
-                );
-                await auth.signOut();
-              },
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Profile'),
+        actions: [
+          IconButton(
+            tooltip: 'Edit profile',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const EditProfileScreen()),
             ),
-          ],
-        ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            children: [
-              CircleAvatar(
-                radius: 60,
-                backgroundColor: AppTheme.primaryColor,
-                backgroundImage: userImage.isEmpty ? null : dataBaseImage,
-                child: userImage.isEmpty
-                    ? const Icon(
-                        Icons.person,
-                        color: Colors.white,
-                        size: 50,
-                      )
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                user?.name ?? "Guest",
-                style:
-                    const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              Text(
-                user?.email ?? "",
-                style: const TextStyle(color: Colors.grey),
-              ),
-              Text(
-                authService.progress.bio,
-                style: const TextStyle(color: AppTheme.accentColor),
-              ),
-              const SizedBox(height: 32),
-              _buildStatRow(context),
-              const SizedBox(height: 32),
-              _buildSectionTitle(context, "Elo Rank"),
-              const SizedBox(height: 16),
-              RankWidget(
-                elo: authService.progress.elo,
-                rank: rank,
-                showBar: true,
-                height: 100,
-                width: 100,
-              ),
-            ],
           ),
-        ),
+          IconButton(
+            tooltip: 'Log out',
+            icon: const Icon(Icons.logout_rounded),
+            onPressed: () async {
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (route) => false,
+              );
+              await auth.signOut();
+            },
+          ),
+        ],
+      ),
+      body: ListView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        children: [
+          Center(
+            child: Hero(
+              tag: userAvatarHeroTag,
+              child: GradientAvatar(
+                imageUrl: progress.imageId.isEmpty
+                    ? null
+                    : AppwriteConstants.avatarUrl(progress.imageId),
+                radius: 56,
+                ringWidth: 3.5,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          FadeSlideIn(
+            child: Column(
+              children: [
+                Text(user?.name ?? 'Guest',
+                    textAlign: TextAlign.center,
+                    style: textTheme.headlineSmall),
+                const SizedBox(height: 2),
+                Text(user?.email ?? '',
+                    textAlign: TextAlign.center, style: textTheme.bodyMedium),
+                if (progress.bio.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(progress.bio,
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodyMedium
+                          ?.copyWith(color: AppTheme.accentColor)),
+                ],
+                const SizedBox(height: 12),
+                Pill(
+                  label: progress.progLanguage,
+                  icon: Icons.code_rounded,
+                  color: AppTheme.primaryColor,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          FadeSlideIn(
+            delay: const Duration(milliseconds: 100),
+            child: Row(
+              children: [
+                _StatCard(
+                    icon: Icons.task_alt_rounded,
+                    color: AppTheme.successColor,
+                    label: 'Missions',
+                    value: progress.nbMissions),
+                const SizedBox(width: 12),
+                _StatCard(
+                    icon: Icons.diamond_outlined,
+                    color: AppTheme.accentColor,
+                    label: 'Points',
+                    value: progress.totalPoints),
+                const SizedBox(width: 12),
+                _StatCard(
+                    icon: Icons.leaderboard_rounded,
+                    color: AppTheme.warningColor,
+                    label: 'Rank',
+                    value: progress.rank,
+                    prefix: '#'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          FadeSlideIn(
+            delay: const Duration(milliseconds: 200),
+            child: AppCard(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Elo rank', style: textTheme.titleLarge),
+                  const SizedBox(height: 16),
+                  Center(
+                    child: RankWidget(
+                      elo: progress.elo,
+                      rank: progress.rank,
+                      showBar: true,
+                      height: 110,
+                      width: 110,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
 
-  Widget _buildStatRow(context) {
-    final authService = Provider.of<ProgressProvider>(context);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        _buildStatItem("Missions", "${authService.progress.nbMissions}"),
-        _buildStatItem("Points", "${authService.progress.totalPoints}"),
-        _buildStatItem("Rank", "#$rank"),
-      ],
-    );
-  }
+class _StatCard extends StatelessWidget {
+  const _StatCard({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.value,
+    this.prefix = '',
+  });
 
-  Widget _buildStatItem(String label, String value) {
-    return Column(
-      children: [
-        Text(value,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-      ],
-    );
-  }
+  final IconData icon;
+  final Color color;
+  final String label;
+  final int value;
+  final String prefix;
 
-  Widget _buildSectionTitle(BuildContext context, String title) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleLarge,
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+        child: Column(
+          children: [
+            IconBadge(icon: icon, color: color, size: 38),
+            const SizedBox(height: 10),
+            TweenAnimationBuilder<int>(
+              tween: IntTween(begin: 0, end: value),
+              duration: const Duration(milliseconds: 1100),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) => FittedBox(
+                child: Text('$prefix$v',
+                    style: context.theme.textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800)),
+              ),
+            ),
+            Text(label, style: context.theme.textTheme.bodySmall),
+          ],
+        ),
       ),
     );
   }

@@ -36,11 +36,9 @@ class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   @override
-  Future<int> getRank(String userId) {
-    return guardAppwrite(() async {
-      final ids = await _remote.getLeaderboardIds();
-      return ids.indexOf(userId) + 1;
-    });
+  Future<int> getRank(int experience) {
+    return guardAppwrite(
+        () async => await _remote.countProfilesAbove(experience) + 1);
   }
 
   @override

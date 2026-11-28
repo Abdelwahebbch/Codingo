@@ -1,3 +1,4 @@
+import 'package:pfe_test/core/error/failures.dart';
 import 'package:pfe_test/core/usecase/usecase.dart';
 import 'package:pfe_test/features/party/domain/entities/entity_change.dart';
 import 'package:pfe_test/features/party/domain/entities/party.dart';
@@ -159,9 +160,17 @@ class RemoveAllMembers implements UseCase<void, Party> {
   const RemoveAllMembers(this._repository);
   final PartyRepository _repository;
 
+  /// Removes every member stored for the party, plus any known locally
+  /// (the local list can miss players who joined moments ago).
   @override
   Future<void> call(Party party) async {
-    await Future.wait(party.members.map((m) => _repository.removeMember(m.userId)));
+    final ids = {
+      ...party.members.map((m) => m.userId),
+      ...(await _repository.getMembers(party.partyId)).map((m) => m.userId),
+    };
+    await Future.wait(ids.map((id) => _repository
+        .removeMember(id)
+        .catchError((Object _) {}, test: (e) => e is NotFoundFailure)));
     party.members.clear();
   }
 }
@@ -197,9 +206,13 @@ class JoinParty implements UseCase<JoinPartyResult, JoinPartyParams> {
   const JoinParty(this._repository);
   final PartyRepository _repository;
 
+  /// Codes are generated from lowercase ids; accept any case and spaces.
+  static String normalizeCode(String code) =>
+      code.replaceAll(' ', '').toLowerCase();
+
   @override
   Future<JoinPartyResult> call(JoinPartyParams p) async {
-    final party = await _repository.findPartyByCode(p.code);
+    final party = await _repository.findPartyByCode(normalizeCode(p.code));
     if (party == null) return const PartyNotFound();
     if (party.isStarted) return const PartyAlreadyStarted();
 
@@ -276,6 +289,14 @@ class SubmitPartyResults implements UseCase<void, PartyMember> {
 
   @override
   Future<void> call(PartyMember member) => _repository.submitResults(member);
+}
+
+class ResetPartyResults implements UseCase<void, String> {
+  const ResetPartyResults(this._repository);
+  final PartyRepository _repository;
+
+  @override
+  Future<void> call(String userId) => _repository.resetResults(userId);
 }
 
 class GetPartyMembers implements UseCase<List<PartyMember>, String> {

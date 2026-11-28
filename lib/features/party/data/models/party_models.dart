@@ -46,9 +46,9 @@ abstract final class PartyMemberModel {
   static PartyMember fromMap(Map<String, dynamic> data) {
     return PartyMember(
       userId: data['userId'],
-      username: data['username'],
-      imageId: data['imageId'],
-      joinedAt: DateTime.parse(data['joinedAt']),
+      username: data['username'] ?? '',
+      imageId: data['imageId'] ?? '',
+      joinedAt: DateTime.tryParse(data['joinedAt'] ?? '') ?? DateTime.now(),
       score: data['score'] ?? 0,
       correctAnswers: data['correctAnswers'] ?? 0,
       totalAnswers: data['totalAnswers'] ?? 0,
@@ -92,9 +92,12 @@ abstract final class PartyQuizQuestionModel {
   static PartyQuizQuestion fromMap(Map<String, dynamic> data) {
     return PartyQuizQuestion(
       question: data['question'],
-      options: data['options'] as List<dynamic>,
-      correct: data['correct'],
-      category: data['category'],
+      options: data['options'] as List<dynamic>? ?? const [],
+      // Stored as a number or a numeric string depending on the generator.
+      correct: data['correct'] is int
+          ? data['correct']
+          : int.tryParse('${data['correct']}') ?? -1,
+      category: data['category'] ?? '',
     );
   }
 }

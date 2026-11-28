@@ -22,6 +22,7 @@ class NotificationsService extends ChangeNotifier {
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>()
         ?.requestNotificationsPermission();
+    _isInitialized = true;
   }
 
   NotificationDetails notificationDetails() {
