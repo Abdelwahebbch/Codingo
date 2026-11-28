@@ -19,7 +19,8 @@ class AuthRemoteDataSource {
   }
 
   Future<void> createOAuthGoogleSession() {
-    return _appwrite.account.createOAuth2Session(provider: OAuthProvider.google);
+    return _appwrite.account
+        .createOAuth2Session(provider: OAuthProvider.google);
   }
 
   Future<void> createAccount({

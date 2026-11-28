@@ -14,8 +14,9 @@ abstract interface class ProfileRepository {
     required String username,
   });
 
-  /// 1-based position in the experience leaderboard.
-  Future<int> getRank(String userId);
+  /// 1-based position in the experience leaderboard: one more than the
+  /// number of learners with more experience (ties share a rank).
+  Future<int> getRank(int experience);
 
   Future<void> updateTotalPoints(String userId, int totalPoints);
   Future<void> updateExperience(String userId, int experience);

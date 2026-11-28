@@ -148,16 +148,14 @@ class PartyRemoteDataSource {
   }
 
   Stream<EntityChange<PartyMember>> watchMembers(String partyId) {
-    return _db
-        .watchRows(
-          tableId: Tables.partyMember,
-          queries: [Query.equal('partyId', partyId)],
-        )
-        .map((e) => EntityChange(
-            changeTypeOf(e.type), PartyMemberModel.fromMap(e.payload)));
+    return _db.watchRows(
+      tableId: Tables.partyMember,
+      queries: [Query.equal('partyId', partyId)],
+    ).map((e) => EntityChange(
+        changeTypeOf(e.type), PartyMemberModel.fromMap(e.payload)));
   }
 
-  static EntityChange<Party> _toPartyChange(RealtimeRowEvent e) =>
-      EntityChange(changeTypeOf(e.type),
-          PartyModel.fromMap(e.payload, id: e.payload[r'$id']));
+  static EntityChange<Party> _toPartyChange(RealtimeRowEvent e) => EntityChange(
+      changeTypeOf(e.type),
+      PartyModel.fromMap(e.payload, id: e.payload[r'$id']));
 }

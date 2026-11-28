@@ -1,4 +1,9 @@
 import 'package:get_it/get_it.dart';
+<<<<<<< HEAD
+import 'package:pfe_test/core/cache/cache_manager.dart';
+import 'package:pfe_test/core/cache/cache_store.dart';
+=======
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 import 'package:pfe_test/core/network/appwrite_database.dart';
 import 'package:pfe_test/core/network/appwrite_service.dart';
 import 'package:pfe_test/core/network/cloud_functions_client.dart';
@@ -61,7 +66,13 @@ void initDependencies() {
 void _core() {
   sl
     ..registerLazySingleton(AppwriteService.new)
+<<<<<<< HEAD
+    ..registerLazySingleton<CacheStore>(PersistentCacheStore.new)
+    ..registerLazySingleton(() => CacheManager(sl()))
+    ..registerLazySingleton(() => AppwriteDatabase(sl(), sl()))
+=======
     ..registerLazySingleton(() => AppwriteDatabase(sl()))
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
     ..registerLazySingleton(CloudFunctionsClient.new);
 }
 
@@ -81,7 +92,12 @@ void _dataSources() {
 
 void _repositories() {
   sl
+<<<<<<< HEAD
+    ..registerLazySingleton<AuthRepository>(
+        () => AuthRepositoryImpl(sl(), sl()))
+=======
     ..registerLazySingleton<AuthRepository>(() => AuthRepositoryImpl(sl()))
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
     ..registerLazySingleton<ProfileRepository>(
         () => ProfileRepositoryImpl(sl()))
     ..registerLazySingleton<MissionRepository>(
@@ -146,6 +162,7 @@ void _useCases() {
     ..registerLazySingleton(() => GetPartyQuizzes(sl()))
     ..registerLazySingleton(() => RequestPartyQuizzes(sl()))
     ..registerLazySingleton(() => SubmitPartyResults(sl()))
+    ..registerLazySingleton(() => ResetPartyResults(sl()))
     ..registerLazySingleton(() => GetPartyMembers(sl()))
     ..registerLazySingleton(() => SavePartyHistory(sl()))
     ..registerLazySingleton(() => GetPublicParties(sl()))
@@ -182,10 +199,14 @@ void _providers() {
           recordMissionFailure: sl(),
           saveLearningPath: sl(),
           completeLearningPathMission: sl(),
+<<<<<<< HEAD
+          cache: sl(),
+=======
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
         ))
     ..registerLazySingleton(() => PartyProvider(
           authProvider: sl(),
-          progressProvider: sl(),
+          currentProgress: () => sl<ProgressProvider>().progress,
           findHostedParty: sl(),
           createParty: sl(),
           leaveCurrentMembership: sl(),
@@ -199,6 +220,7 @@ void _providers() {
           getPartyQuizzes: sl(),
           requestPartyQuizzes: sl(),
           submitPartyResults: sl(),
+          resetPartyResults: sl(),
           getPartyMembers: sl(),
           savePartyHistory: sl(),
           getPublicParties: sl(),

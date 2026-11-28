@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:pfe_test/features/learning_path/domain/entities/learning_resource.dart';
+<<<<<<< HEAD
+import 'package:pfe_test/features/learning_path/presentation/widgets/resource_browser.dart';
+
+class CoursesScreen extends StatelessWidget {
+=======
 import 'package:pfe_test/features/learning_path/domain/usecases/learning_path_usecases.dart';
 import 'package:pfe_test/features/learning_path/presentation/utils/learning_resource_colors.dart';
 import 'package:pfe_test/injection_container.dart';
@@ -7,6 +12,7 @@ import 'package:pfe_test/core/theme/app_theme.dart';
 import 'resource_detail_screen.dart';
 
 class CoursesScreen extends StatefulWidget {
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   final String conceptId;
   final String conceptName;
 
@@ -17,6 +23,23 @@ class CoursesScreen extends StatefulWidget {
   });
 
   @override
+<<<<<<< HEAD
+  Widget build(BuildContext context) {
+    return ResourceBrowser(
+      title: 'Courses · $conceptName',
+      heading: 'Courses & tutorials',
+      subtitle: 'Learn by doing with interactive courses',
+      icon: Icons.school_rounded,
+      gradient: const LinearGradient(
+          colors: [Color(0xFF16A34A), Color(0xFF22C55E), Color(0xFF14B8A6)]),
+      noun: 'courses',
+      types: const [
+        ResourceType.tutorial,
+        ResourceType.interactive,
+        ResourceType.exercise,
+        ResourceType.webinar
+      ],
+=======
   State<CoursesScreen> createState() => _CoursesScreenState();
 }
 
@@ -78,7 +101,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
           children: [
             // Header Section
             Container(
-              color: AppTheme.primaryColor.withOpacity(0.1),
+              color: AppTheme.primaryColor.withValues(alpha: 0.1),
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,7 +168,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   filled: true,
-                  fillColor: Colors.grey.withOpacity(0.1),
+                  fillColor: Colors.grey.withValues(alpha: 0.1),
                 ),
               ),
             ),
@@ -176,7 +199,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       Icon(
                         Icons.search_off,
                         size: 64,
-                        color: Colors.grey.withOpacity(0.5),
+                        color: Colors.grey.withValues(alpha: 0.5),
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -228,11 +251,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: Colors.grey.withOpacity(0.2),
+            color: Colors.grey.withValues(alpha: 0.2),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -251,12 +274,12 @@ class _CoursesScreenState extends State<CoursesScreen> {
                 child: Container(
                   width: double.infinity,
                   height: 140,
-                  color: Colors.grey.withOpacity(0.2),
+                  color: Colors.grey.withValues(alpha: 0.2),
                   child: Image.network(
                     resource.thumbnailUrl!,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) {
-                      return Center(
+                      return const Center(
                         child: Icon(
                           Icons.image_not_supported,
                           color: Colors.grey,
@@ -279,7 +302,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     children: [
                       Container(
                         decoration: BoxDecoration(
-                          color: Colors.green.withOpacity(0.1),
+                          color: Colors.green.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         padding: const EdgeInsets.symmetric(
@@ -297,7 +320,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       ),
                       Container(
                         decoration: BoxDecoration(
-                          color: resource.difficultyColor.withOpacity(0.1),
+                          color: resource.difficultyColor.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         padding: const EdgeInsets.symmetric(
@@ -406,6 +429,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
           ],
         ),
       ),
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
     );
   }
 }

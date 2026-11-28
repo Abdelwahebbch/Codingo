@@ -5,6 +5,11 @@ abstract final class AppwriteConstants {
   static const String databaseId = '6972adad002e2ba515f2';
   static const String avatarsBucketId = '69891b1d0012c9a7e862';
   static const String pushProviderId = '699bf106002c3fc1716f';
+
+  /// Public view URL of an uploaded avatar.
+  static String avatarUrl(String fileId) =>
+      '$endpoint/storage/buckets/$avatarsBucketId/files/$fileId/view'
+      '?project=$projectId&mode=admin';
 }
 
 /// Table identifiers in the Appwrite database.
@@ -26,7 +31,12 @@ abstract final class Tables {
 
 /// URLs of the Appwrite cloud functions.
 abstract final class CloudFunctionUrls {
+<<<<<<< HEAD
+  static const String aiTutor =
+      'https://698a84430024b427a4a4.fra.appwrite.run/';
+=======
   static const String aiTutor = 'https://698a84430024b427a4a4.fra.appwrite.run/';
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   static const String createCustomMissions =
       'https://6995ccc5002bc1b94906.fra.appwrite.run/';
   static const String createLearningPath =

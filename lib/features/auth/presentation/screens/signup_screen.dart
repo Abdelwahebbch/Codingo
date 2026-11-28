@@ -1,10 +1,11 @@
-
 import 'package:flutter/material.dart';
-import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
-import 'package:pfe_test/core/theme/app_theme.dart';
-
 import 'package:pfe_test/core/error/failures.dart';
+import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
+import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
+import 'package:pfe_test/core/theme/app_theme.dart';
+import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
 import 'package:pfe_test/features/auth/presentation/utils/post_sign_in_navigation.dart';
+import 'package:pfe_test/features/auth/presentation/widgets/auth_widgets.dart';
 import 'package:provider/provider.dart';
 
 class SignupScreen extends StatefulWidget {
@@ -20,6 +21,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController =
       TextEditingController();
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -29,63 +31,47 @@ class _SignupScreenState extends State<SignupScreen> {
     super.dispose();
   }
 
+  void _snack(String message) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(message)));
 
-
-  void _handleSignup() async {
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    if (_nameController.text.isEmpty){
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Name is required.")),
-      );
-      return;
-    }
-    if (_emailController.text.isEmpty){
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Email is required.")),
-      );
-      return;
-    }
-    if (_passwordController.text.isEmpty){
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Password is required.")),
-      );
-      return;
+  Future<void> _handleSignup() async {
+    FocusScope.of(context).unfocus();
+    if (_nameController.text.isEmpty) return _snack('Name is required.');
+    if (_emailController.text.isEmpty) return _snack('Email is required.');
+    if (_passwordController.text.isEmpty) {
+      return _snack('Password is required.');
     }
     if (_passwordController.text != _confirmPasswordController.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Passwords do not match")),
-      );
-      return;
+      return _snack('Passwords do not match');
     }
     try {
-      await authProvider.signUp(
-        email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
-        name: _nameController.text.trim(),
-      );
-
+      await context.read<AuthProvider>().signUp(
+            email: _emailController.text.trim(),
+            password: _passwordController.text.trim(),
+            name: _nameController.text.trim(),
+          );
       if (!mounted) return;
       await navigateAfterSignIn(context);
     } on ConflictFailure {
-      _showErrorDialog("Signup failed: This email is already registered.");
+      _showErrorDialog('This email is already registered.');
     } catch (e) {
-      _showErrorDialog("Signup failed: Please check your information and try again.");
+      _showErrorDialog('Please check your information and try again.');
     }
   }
 
   void _showErrorDialog(String message) {
+    if (!mounted) return;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Error'),
+        icon: const Icon(Icons.error_outline, color: AppTheme.errorColor),
+        title: const Text('Sign-up failed'),
         content: Text(message),
-        actions: <Widget>[
+        actions: [
           TextButton(
             child: const Text('Okay'),
-            onPressed: () {
-              Navigator.of(ctx).pop();
-            },
-          )
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
         ],
       ),
     );
@@ -93,83 +79,81 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final authService = Provider.of<AuthProvider>(context);
+    final isLoading = context.watch<AuthProvider>().isLoading;
+    final textTheme = context.theme.textTheme;
+    var i = 0;
+    Widget step(Widget child) =>
+        FadeSlideIn.staggered(index: i++, child: child);
 
-    return SafeArea(
-      child: Scaffold(
-        appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Image(
-                height: 170,
-                width: 170,
-                image: AssetImage('assets/icon/icon.png'),
-              ),
-              Text(
-                "Create Account",
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: AppTheme.primaryColor,
-                      fontWeight: FontWeight.bold,
-                    ),
-              ),
-              const SizedBox(height: 32),
-              _buildTextField(
-                  "Full Name", Icons.person_outline, _nameController),
-              const SizedBox(height: 16),
-              _buildTextField("Email", Icons.email_outlined, _emailController),
-              const SizedBox(height: 16),
-              _buildTextField(
-                  "Password", Icons.lock_outline, _passwordController,
-                  obscure: true),
-              const SizedBox(height: 16),
-              _buildTextField("Confirm Password", Icons.lock_reset,
-                  _confirmPasswordController,
-                  obscure: true),
-              const SizedBox(height: 32),
-              authService.isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : ElevatedButton(
-                      onPressed: _handleSignup,
-                      child: const Text("SIGN UP"),
-                    ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text("Already have an account?"),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text("Login"),
-                  ),
-                ],
-              ),
-            ],
+    return AuthScaffold(
+      showBack: true,
+      children: [
+        step(const Hero(
+          tag: 'app-logo',
+          child: Image(
+            height: 96,
+            width: 96,
+            image: AssetImage('assets/icon/logo.png'),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTextField(
-      String hint, IconData icon, TextEditingController controller,
-      {bool obscure = false}) {
-    return TextField(
-      controller: controller,
-      obscureText: obscure,
-      decoration: InputDecoration(
-        hintText: hint,
-        prefixIcon: Icon(icon),
-        filled: true,
-        fillColor: Theme.of(context).cardColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-      ),
+        )),
+        const SizedBox(height: 20),
+        step(Text('Create account',
+            textAlign: TextAlign.center, style: textTheme.headlineMedium)),
+        const SizedBox(height: 6),
+        step(Text('Start learning with your AI tutor today',
+            textAlign: TextAlign.center, style: textTheme.bodyMedium)),
+        const SizedBox(height: 28),
+        step(AuthTextField(
+          controller: _nameController,
+          hint: 'Full name',
+          icon: Icons.person_outline_rounded,
+          autofillHints: const [AutofillHints.name],
+        )),
+        const SizedBox(height: 14),
+        step(AuthTextField(
+          controller: _emailController,
+          hint: 'Email',
+          icon: Icons.alternate_email_rounded,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+        )),
+        const SizedBox(height: 14),
+        step(AuthTextField(
+          controller: _passwordController,
+          hint: 'Password',
+          icon: Icons.lock_outline_rounded,
+          obscure: true,
+          autofillHints: const [AutofillHints.newPassword],
+        )),
+        const SizedBox(height: 14),
+        step(AuthTextField(
+          controller: _confirmPasswordController,
+          hint: 'Confirm password',
+          icon: Icons.lock_reset_rounded,
+          obscure: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _handleSignup(),
+        )),
+        const SizedBox(height: 28),
+        step(GradientButton(
+          label: 'SIGN UP',
+          icon: Icons.rocket_launch_rounded,
+          isLoading: isLoading,
+          onPressed: _handleSignup,
+        )),
+        const SizedBox(height: 16),
+        step(Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('Already have an account?', style: textTheme.bodyMedium),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Log in'),
+            ),
+          ],
+        )),
+      ],
     );
   }
 }
