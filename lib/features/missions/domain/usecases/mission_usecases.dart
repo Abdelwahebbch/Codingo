@@ -45,8 +45,8 @@ class AskTutor implements UseCase<String, AskTutorParams> {
   final TutorRepository _tutor;
 
   @override
-  Future<String> call(AskTutorParams p) => _tutor.askTutor(
-      user: p.user, mission: p.mission, question: p.question);
+  Future<String> call(AskTutorParams p) =>
+      _tutor.askTutor(user: p.user, mission: p.mission, question: p.question);
 }
 
 class MissionParams extends ProgressParams {
@@ -177,7 +177,8 @@ class RecordMissionFailure implements UseCase<void, MissionParams> {
 
   @override
   Future<void> call(MissionParams p) async {
-    final mission = p.user.missions.firstWhere((m) => m.id.contains(p.missionId));
+    final mission =
+        p.user.missions.firstWhere((m) => m.id.contains(p.missionId));
     mission.nbFailed += 1;
     await _missions.updateFailures(p.missionId, mission.nbFailed);
     // Kept from the original implementation: the profile's total is set to

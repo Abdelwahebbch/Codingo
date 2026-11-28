@@ -9,10 +9,12 @@ class LearningResourcesLocalDataSource {
       LearningResource(
         id: 'vid_001',
         title: 'Python Variables Explained',
-        description: 'Complete guide to understanding variables and data types in Python',
+        description:
+            'Complete guide to understanding variables and data types in Python',
         type: ResourceType.video,
         url: 'https://youtube.com/watch?v=example1',
-        thumbnailUrl: 'https://via.placeholder.com/320x180?text=Python+Variables',
+        thumbnailUrl:
+            'https://via.placeholder.com/320x180?text=Python+Variables',
         duration: const Duration(minutes: 15),
         difficulty: DifficultyLevel.beginner,
         rating: 4.8,
@@ -26,7 +28,8 @@ class LearningResourcesLocalDataSource {
       LearningResource(
         id: 'vid_002',
         title: 'Advanced OOP Concepts',
-        description: 'Deep dive into object-oriented programming principles and design patterns',
+        description:
+            'Deep dive into object-oriented programming principles and design patterns',
         type: ResourceType.video,
         url: 'https://youtube.com/watch?v=example2',
         thumbnailUrl: 'https://via.placeholder.com/320x180?text=OOP+Advanced',
@@ -48,7 +51,8 @@ class LearningResourcesLocalDataSource {
       LearningResource(
         id: 'doc_001',
         title: 'Python Official Documentation',
-        description: 'Official Python documentation with comprehensive guides and API reference',
+        description:
+            'Official Python documentation with comprehensive guides and API reference',
         type: ResourceType.documentation,
         url: 'https://docs.python.org',
         difficulty: DifficultyLevel.intermediate,
@@ -79,9 +83,7 @@ class LearningResourcesLocalDataSource {
   }
 
   List<LearningResource> getSampleExercises() {
-    return [
-    
-    ];
+    return [];
   }
 
   List<LearningResource> getSampleTutorials() {
@@ -120,9 +122,7 @@ class LearningResourcesLocalDataSource {
   }
 
   List<LearningResource> getSampleInteractiveResources() {
-    return [
-  
-    ];
+    return [];
   }
 
   List<LearningResource> getAllSampleResources() {

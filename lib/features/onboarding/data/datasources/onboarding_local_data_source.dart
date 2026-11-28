@@ -1,4 +1,3 @@
-
 import 'package:pfe_test/features/onboarding/domain/entities/onboarding_question.dart';
 
 const List<OnboardingQuestion> _questions = [
@@ -21,8 +20,6 @@ const List<OnboardingQuestion> _questions = [
           nextQuestionId: 'explorer_objective'),
     ],
   ),
-
-  
   OnboardingQuestion(
     id: 'section',
     question: "What is your study track?",
@@ -38,7 +35,6 @@ const List<OnboardingQuestion> _questions = [
           nextQuestionId: 'student_objective_'),
     ],
   ),
-
   OnboardingQuestion(
     id: 'student_milestone',
     question: "What milestone are you currently working towards?",
@@ -53,8 +49,7 @@ const List<OnboardingQuestion> _questions = [
           nextQuestionId: 'student_objective'),
     ],
   ),
-
-OnboardingQuestion(
+  OnboardingQuestion(
     id: 'student_objective_',
     question: "What is your main objective right now?",
     options: [
@@ -68,7 +63,6 @@ OnboardingQuestion(
           nextQuestionId: 'commitment'),
     ],
   ),
-
   OnboardingQuestion(
     id: 'student_objective',
     question: "What is your main objective right now?",
@@ -87,7 +81,6 @@ OnboardingQuestion(
           nextQuestionId: 'commitment'),
     ],
   ),
-
   OnboardingQuestion(
     id: 'exam_range',
     question: "Do you want to select your exam period?",
@@ -100,7 +93,6 @@ OnboardingQuestion(
       OnboardingOption(id: 'no', label: "Skip", nextQuestionId: 'commitment'),
     ],
   ),
-
   OnboardingQuestion(
     id: 'explorer_objective',
     question: "What is your ultimate goal?",
@@ -119,7 +111,6 @@ OnboardingQuestion(
           nextQuestionId: 'student_objective_'),
     ],
   ),
-
   OnboardingQuestion(
     id: 'commitment',
     question: "How much time can you dedicate daily?",

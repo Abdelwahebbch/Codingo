@@ -29,6 +29,7 @@ dependencies:
   get_it: ^9.3.0
   url_launcher: ^6.3.3
   highlight: ^0.7.0
+  flutter_highlight: ^0.7.0
   
 dev_dependencies:
   flutter_test:

@@ -16,8 +16,7 @@ class MissionRepositoryImpl implements MissionRepository {
   Future<List<Mission>> getDailyMissions(String userId) {
     return guardAppwrite(() async {
       final today = _clock().toUtc();
-      final missions =
-          await _remote.getMissionsCreatedOn(userId, _day(today));
+      final missions = await _remote.getMissionsCreatedOn(userId, _day(today));
       if (missions.isNotEmpty) return missions;
       final yesterday = today.subtract(const Duration(days: 1));
       return _remote.getMissionsCreatedOn(userId, _day(yesterday));
