@@ -35,7 +35,12 @@ void main() {
     expect(session.goals, isNull);
   });
 
+<<<<<<< HEAD
   test('loads rank, missions and goals, and requests a missing path', () async {
+=======
+  test('loads rank, missions and goals, and requests a missing path',
+      () async {
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
     profile
       ..profile = UserProgress(username: 'Ada', progLanguage: 'python')
       ..rank = 4;

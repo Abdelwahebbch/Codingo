@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -5,24 +6,39 @@ import 'package:flutter/material.dart';
 import 'package:pfe_test/core/services/update_manager.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
+=======
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:loading_animation_widget/loading_animation_widget.dart';
+import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
+import 'package:pfe_test/core/services/update_manager.dart';
+import 'package:pfe_test/core/theme/app_theme.dart';
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 import 'package:pfe_test/features/auth/presentation/screens/login_screen.dart';
 import 'package:pfe_test/features/auth/presentation/utils/post_sign_in_navigation.dart';
 import 'package:provider/provider.dart';
 
+<<<<<<< HEAD
 // The logo layers share one 528×414 canvas, so stacking them at the same
 // size rebuilds the full logo.
+=======
+// Vos 5 assets découpés
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 const String assetLogoC = 'assets/icon/logo_c.png';
 const String assetLogoChevrons = 'assets/icon/logo_chevrons.png';
 const String assetLogoBigChevron = 'assets/icon/logo_big_chevron.png';
 const String assetLogoPoint = 'assets/icon/logo_point.png';
 const String assetLogoText = 'assets/icon/logo_text.png';
 
+<<<<<<< HEAD
 /// Hero tag shared with the logo on the login screen.
 const String appLogoHeroTag = 'app-logo';
 
 const _splashBackground = Color(0xFF0B0D1A);
 const _slogan = 'LEARN • CODE • GROW';
 
+=======
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 class AnimatedCodingoSplashScreen extends StatefulWidget {
   const AnimatedCodingoSplashScreen({super.key});
 
@@ -32,6 +48,7 @@ class AnimatedCodingoSplashScreen extends StatefulWidget {
 }
 
 class _AnimatedCodingoSplashScreenState
+<<<<<<< HEAD
     extends State<AnimatedCodingoSplashScreen> with TickerProviderStateMixin {
   /// The one-shot intro, start to finish.
   late final AnimationController _intro = AnimationController(
@@ -62,10 +79,22 @@ class _AnimatedCodingoSplashScreenState
   late final _loader = _phase(0.9, 1.0);
 
   bool _navigating = false;
+=======
+    extends State<AnimatedCodingoSplashScreen>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _mainController;
+
+  late Animation<double> _cScaleAndOpacity;
+  late Animation<double> _typingChevrons;
+  late Animation<Offset> _textSlideAndOpacity;
+  late Animation<double> _loaderOpacity;
+  late Animation<double> _sloganOpacity;
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 
   @override
   void initState() {
     super.initState();
+<<<<<<< HEAD
     _intro.addStatusListener((status) {
       if (status == AnimationStatus.completed) _decideRouteAfterAnimation();
     });
@@ -91,6 +120,56 @@ class _AnimatedCodingoSplashScreenState
   Future<void> _decideRouteAfterAnimation() async {
     if (!mounted || _navigating) return;
     _navigating = true;
+=======
+
+    _mainController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 4),
+    );
+
+    // 1. Apparition de l'icône (C, grand chevron, point)
+    _cScaleAndOpacity = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 30),
+    ]).animate(CurvedAnimation(parent: _mainController, curve: Curves.easeOut));
+
+    // 2. Apparition des petits chevrons centraux
+    _typingChevrons = TweenSequence<double>([
+      TweenSequenceItem(tween: ConstantTween(0.0), weight: 30),
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 20),
+    ]).animate(CurvedAnimation(parent: _mainController, curve: Curves.linear));
+
+    // 3. Glissement du texte (Slogan inclus dans l'image)
+    _textSlideAndOpacity = TweenSequence<Offset>([
+      TweenSequenceItem(
+          tween: ConstantTween(const Offset(0, 0.35)), weight: 50),
+      TweenSequenceItem(
+          tween: Tween(begin: const Offset(0, 0.35), end: Offset.zero),
+          weight: 20),
+    ]).animate(CurvedAnimation(parent: _mainController, curve: Curves.easeOut));
+
+    // 4. Apparition du Loader
+    _loaderOpacity = TweenSequence<double>([
+      TweenSequenceItem(tween: ConstantTween(0.0), weight: 80),
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 20),
+    ]).animate(CurvedAnimation(parent: _mainController, curve: Curves.easeIn));
+    _sloganOpacity = TweenSequence<double>([
+      TweenSequenceItem(tween: ConstantTween(0.0), weight: 70),
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 20),
+    ]).animate(CurvedAnimation(parent: _mainController, curve: Curves.easeIn));
+    _mainController.forward().then((_) {
+      if (mounted) {
+        _decideRouteAfterAnimation();
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      UpdateManager.checkForUpdate(context);
+
+    });
+  }
+
+  Future<void> _decideRouteAfterAnimation() async {
+    if (!mounted) return;
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
 
     await authProvider.initialized;
@@ -107,15 +186,24 @@ class _AnimatedCodingoSplashScreenState
     await navigateAfterSignIn(context);
   }
 
+<<<<<<< HEAD
   @override
   void dispose() {
     _intro.dispose();
     _ambient.dispose();
+=======
+
+
+  @override
+  void dispose() {
+    _mainController.dispose();
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+<<<<<<< HEAD
     final size = MediaQuery.sizeOf(context);
     final logoWidth = math.min(size.width * 0.55, 240.0);
 
@@ -138,10 +226,18 @@ class _AnimatedCodingoSplashScreenState
               ),
             ),
           ),
+=======
+    return Scaffold(
+      backgroundColor: AppTheme.backgroundColor,
+      extendBodyBehindAppBar: true,
+      body: Stack(
+        children: [
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
           Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+<<<<<<< HEAD
                 SizedBox(
                   width: logoWidth,
                   height: logoWidth * 414 / 528,
@@ -163,11 +259,65 @@ class _AnimatedCodingoSplashScreenState
                           typing: _typing,
                           dot: _dot,
                           pulse: _ripple,
+=======
+                // 1. L'icône reconstruite avec des positions resserrées
+                SizedBox(
+                  width: 180, // Largeur de la "boîte" du logo
+                  height: 160, // Hauteur de la "boîte" du logo
+                  child: Stack(
+                    clipBehavior: Clip
+                        .none, // Permet aux images de déborder un peu si besoin
+                    children: [
+                      // Le C Bleu (point d'ancrage à gauche)
+                      Positioned(
+                        left: 0,
+                        top: 25,
+                        child: FadeTransition(
+                          opacity: _cScaleAndOpacity,
+                          child: ScaleTransition(
+                            scale: _cScaleAndOpacity,
+                            child: Image.asset(assetLogoC, width: 170),
+                          ),
+                        ),
+                      ),
+                      // Les petits chevrons bleus/oranges (</>) au centre du C
+                      Positioned(
+                        left: 15, // Rapproché vers la gauche
+                        top: 33, // Remonté vers le centre
+                        child: FadeTransition(
+                          opacity: _typingChevrons,
+                          child: Image.asset(assetLogoChevrons, width: 150),
+                        ),
+                      ),
+                      // Le Grand Chevron foncé (>) emboîté à droite
+                      Positioned(
+                        left: 20, // Fortement rapproché vers la gauche
+                        top: 30,
+                        child: FadeTransition(
+                          opacity: _typingChevrons,
+                          child: ScaleTransition(
+                            scale: _typingChevrons,
+                            child: Image.asset(assetLogoBigChevron, width: 150),
+                          ),
+                        ),
+                      ),
+                      // Le Point orange au-dessus du grand chevron
+                      Positioned(
+                        left: 80, // Aligné avec le haut du grand chevron
+                        top: 40,
+                        child: FadeTransition(
+                          opacity: _typingChevrons,
+                          child: ScaleTransition(
+                            scale: _typingChevrons,
+                            child: Image.asset(assetLogoPoint, width: 90),
+                          ),
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
                         ),
                       ),
                     ],
                   ),
                 ),
+<<<<<<< HEAD
                 const SizedBox(height: 18),
                 _Wordmark(animation: _wordmark, width: logoWidth * 0.95),
                 const SizedBox(height: 14),
@@ -182,6 +332,48 @@ class _AnimatedCodingoSplashScreenState
             child: FadeTransition(
               opacity: _loader,
               child: Center(child: _LoaderBar(animation: _ambient)),
+=======
+
+                // 2. Texte "codingo" glissant
+                Transform.translate(
+                  offset: const Offset(
+                      0, -90), // Ajusté pour ne pas chevaucher le bas du logo
+                  child: FadeTransition(
+                    opacity: _mainController.drive(Tween(begin: 0.0, end: 1.0)
+                        .chain(CurveTween(curve: const Interval(0.5, 0.7)))),
+                    child: SlideTransition(
+                      position: _textSlideAndOpacity,
+                      child: Image.asset(
+                        assetLogoText,
+                        width: 260,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // 3. Slogan
+                FadeTransition(
+                  opacity: _sloganOpacity,
+                  child: const Text(
+                    'LEARN • CODE • GROW',
+                    style: TextStyle(color: Colors.white70, fontSize: 14),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // 3. Loader en bas (Corrigé pour ne plus être coupé)
+          Positioned(
+            bottom: 80, // Augmenté de 48 à 80 pour éviter la bordure de l'écran
+            left: 0,
+            right: 0,
+            child: Center(
+              child: FadeTransition(
+                  opacity: _loaderOpacity,
+                  child: LoadingAnimationWidget.staggeredDotsWave(
+                      color: Colors.white, size: 50)),
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
             ),
           ),
         ],
@@ -189,6 +381,7 @@ class _AnimatedCodingoSplashScreenState
     );
   }
 }
+<<<<<<< HEAD
 
 /// The logo, built from its layers as the intro plays.
 class _AssembledLogo extends StatelessWidget {
@@ -548,3 +741,5 @@ class _BackdropPainter extends CustomPainter {
   bool shouldRepaint(_BackdropPainter old) =>
       old.t != t || old.reveal != reveal || old.glow != glow;
 }
+=======
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042

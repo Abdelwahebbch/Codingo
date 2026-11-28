@@ -92,8 +92,13 @@ class LoadUserSession implements UseCase<UserSession, LoadUserSessionParams> {
       _learningPaths
           .requestGeneration(
               userId: p.userId, language: progress.progLanguage, goals: goals)
+<<<<<<< HEAD
           .catchError((Object e) => developer
               .log('LoadUserSession - learning path request failed: $e'));
+=======
+          .catchError((Object e) =>
+              developer.log('LoadUserSession - learning path request failed: $e'));
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
     } on Failure catch (e) {
       developer.log('LoadUserSession - could not load learning path: $e');
     }

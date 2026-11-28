@@ -126,7 +126,11 @@ class DashboardHome extends StatelessWidget {
         color: AppTheme.primaryColor,
         onRefresh: () async {
           try {
+<<<<<<< HEAD
             await dataService.refresh();
+=======
+            await dataService.getUserInfo();
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
           } catch (e) {
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(

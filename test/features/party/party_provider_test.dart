@@ -18,8 +18,12 @@ class _FakeAuthRepository implements AuthRepository {
   @override
   Future<AppUser?> getCurrentUser() async => user;
   @override
+<<<<<<< HEAD
   Future<void> signIn(
       {required String email, required String password}) async {}
+=======
+  Future<void> signIn({required String email, required String password}) async {}
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   @override
   Future<void> signUp(
       {required String email,
@@ -104,18 +108,28 @@ void main() {
     expect(host.party.partyName, 'Fun');
     expect(host.isHost, isTrue);
     expect(guest.isHost, isFalse);
+<<<<<<< HEAD
     expect(repo.memberRows[guestUser.id]!.member.imageId,
         'avatar-${guestUser.id}');
+=======
+    expect(repo.memberRows[guestUser.id]!.member.imageId, 'avatar-${guestUser.id}');
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   });
 
   test('join reports each failure as a message', () async {
     expect(await guest.joinParty('nope00'), 'Party not found');
     await createAndJoin();
+<<<<<<< HEAD
     final other = await providerFor(
         repo, const AppUser(id: 'third-user', email: '', name: 'T'));
     repo.parties[host.party.partyId]!.isStarted = true;
     expect(
         await other.joinParty(host.party.partyCode), 'Party already Started');
+=======
+    final other = await providerFor(repo, const AppUser(id: 'third-user', email: '', name: 'T'));
+    repo.parties[host.party.partyId]!.isStarted = true;
+    expect(await other.joinParty(host.party.partyCode), 'Party already Started');
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
     expect(other.hasParty, isFalse);
   });
 
@@ -136,12 +150,19 @@ void main() {
 
   test('realtime create events do not duplicate members', () async {
     await createAndJoin();
+<<<<<<< HEAD
     final joined =
         guest.party.members.firstWhere((m) => m.userId == guestUser.id);
     host.addMember(joined);
     host.addMember(joined);
     expect(host.party.members.where((m) => m.userId == guestUser.id),
         hasLength(1));
+=======
+    final joined = guest.party.members.firstWhere((m) => m.userId == guestUser.id);
+    host.addMember(joined);
+    host.addMember(joined);
+    expect(host.party.members.where((m) => m.userId == guestUser.id), hasLength(1));
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
   });
 
   test('refreshMembers picks up players the host has not seen yet', () async {
@@ -219,16 +240,25 @@ void main() {
       expect(host.ranking.map((m) => m.score), [20, 10]);
     });
 
+<<<<<<< HEAD
     test('stops waiting after the timeout when a player disconnects', () async {
+=======
+    test('stops waiting after the timeout when a player disconnects',
+        () async {
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
       final impatient = await providerFor(repo, hostUser,
           resultsTimeout: const Duration(milliseconds: 30));
       await impatient.goToExistingParty(host.party.partyId);
       await playRound(impatient, correct: 1);
       await guest.beginGame(); // never submits
 
+<<<<<<< HEAD
       await impatient
           .updateMembersDetails()
           .timeout(const Duration(seconds: 2));
+=======
+      await impatient.updateMembersDetails().timeout(const Duration(seconds: 2));
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
       expect(impatient.ranking.first.userId, hostUser.id);
     });
 
@@ -255,6 +285,7 @@ void main() {
     await createAndJoin();
     final events = <ChangeType>[];
     final sub = host.watchMembers().listen((e) => events.add(e.type));
+<<<<<<< HEAD
     repo.memberEvents.add(EntityChange(
         ChangeType.delete,
         PartyMember(
@@ -262,6 +293,10 @@ void main() {
             username: '',
             imageId: '',
             joinedAt: DateTime(2026))));
+=======
+    repo.memberEvents.add(EntityChange(ChangeType.delete,
+        PartyMember(userId: guestUser.id, username: '', imageId: '', joinedAt: DateTime(2026))));
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
     await Future<void>.delayed(Duration.zero);
     await sub.cancel();
     expect(events, [ChangeType.delete]);

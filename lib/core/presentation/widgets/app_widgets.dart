@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
+<<<<<<< HEAD
 import 'package:cached_network_image/cached_network_image.dart';
+=======
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
 import 'package:flutter/material.dart';
 import 'package:pfe_test/core/presentation/animations/pressable.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
@@ -216,6 +219,7 @@ class Pill extends StatelessWidget {
             Icon(icon, size: 12, color: color),
             const SizedBox(width: 4),
           ],
+<<<<<<< HEAD
           Flexible(
             child: Text(
               label,
@@ -224,6 +228,12 @@ class Pill extends StatelessWidget {
               style: TextStyle(
                   color: color, fontSize: 11, fontWeight: FontWeight.w700),
             ),
+=======
+          Text(
+            label,
+            style: TextStyle(
+                color: color, fontSize: 11, fontWeight: FontWeight.w700),
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
           ),
         ],
       ),
@@ -328,9 +338,13 @@ class GradientAvatar extends StatelessWidget {
         child: CircleAvatar(
           radius: radius,
           backgroundColor: AppTheme.primaryColor,
+<<<<<<< HEAD
           // Avatars are cached on disk, so they show instantly and offline.
           backgroundImage:
               hasImage ? CachedNetworkImageProvider(imageUrl!) : null,
+=======
+          backgroundImage: hasImage ? NetworkImage(imageUrl!) : null,
+>>>>>>> e07e4b2ad482001b8beef722c8ab79cf8fa74042
           child: hasImage
               ? null
               : Icon(Icons.person, color: Colors.white, size: radius),
