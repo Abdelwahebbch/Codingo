@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_highlight/themes/atom-one-dark.dart';
+import 'package:pfe_test/core/ads/ad_service.dart';
+import 'package:pfe_test/injection_container.dart';
 import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
 import 'package:pfe_test/features/missions/presentation/widgets/mission_tile.dart';
@@ -368,16 +370,21 @@ class _MissionDetailScreenState extends State<MissionDetailScreen> {
             : "That's not the right answer. Try asking the AI Tutor for a hint!",
         onContinue: () {
           if (isCorrect) {
-            if (widget.isLearningPath) {
-              Navigator.pop(context);
-              Navigator.pop(context);
-            } else {
-              Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(
-                      builder: (context) => const DashboardScreen()),
-                  (Route<dynamic> route) => false);
-            }
+            // Leave the result dialog first, so the screen behind the
+            // interstitial is the mission screen and not a stale dialog.
+            Navigator.pop(context);
+            sl<AdService>().onMissionCompleted(onDone: () {
+              if (!mounted) return;
+              if (widget.isLearningPath) {
+                Navigator.pop(this.context);
+              } else {
+                Navigator.pushAndRemoveUntil(
+                    this.context,
+                    MaterialPageRoute(
+                        builder: (context) => const DashboardScreen()),
+                    (Route<dynamic> route) => false);
+              }
+            });
           } else {
             Navigator.pop(context);
           }
