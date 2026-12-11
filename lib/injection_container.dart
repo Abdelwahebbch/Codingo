@@ -1,4 +1,5 @@
 import 'package:get_it/get_it.dart';
+import 'package:pfe_test/core/ads/ad_service.dart';
 import 'package:pfe_test/core/cache/cache_manager.dart';
 import 'package:pfe_test/core/cache/cache_store.dart';
 import 'package:pfe_test/core/network/appwrite_database.dart';
@@ -66,7 +67,8 @@ void _core() {
     ..registerLazySingleton<CacheStore>(PersistentCacheStore.new)
     ..registerLazySingleton(() => CacheManager(sl()))
     ..registerLazySingleton(() => AppwriteDatabase(sl(), sl()))
-    ..registerLazySingleton(CloudFunctionsClient.new);
+    ..registerLazySingleton(CloudFunctionsClient.new)
+    ..registerLazySingleton(AdService.new);
 }
 
 void _dataSources() {
