@@ -3,6 +3,7 @@ import 'package:pfe_test/features/missions/domain/entities/mission.dart';
 
 abstract interface class MissionRepository {
   /// Missions created for [userId] today, or yesterday if there are none yet.
+  /// Asks the AI for new ones when there are neither.
   Future<List<Mission>> getDailyMissions(String userId);
 
   /// Copies the mission templates that match the user's journey and language.

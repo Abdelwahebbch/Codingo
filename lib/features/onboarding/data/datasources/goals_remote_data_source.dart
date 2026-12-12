@@ -1,14 +1,14 @@
 import 'dart:convert';
 
 import 'package:pfe_test/core/cache/cache_policy.dart';
-import 'package:pfe_test/core/constants/appwrite_constants.dart';
-import 'package:pfe_test/core/network/appwrite_database.dart';
+import 'package:pfe_test/core/constants/backend_constants.dart';
+import 'package:pfe_test/core/network/firestore_database.dart';
 import 'package:pfe_test/features/onboarding/domain/entities/user_goals.dart';
 
 class GoalsRemoteDataSource {
   GoalsRemoteDataSource(this._db);
 
-  final AppwriteDatabase _db;
+  final FirestoreDatabase _db;
 
   Future<UserGoals> getGoals(String userId) async {
     final row = await _db.getRow(
@@ -32,6 +32,8 @@ class GoalsRemoteDataSource {
       data: {
         'username': username,
         'prompt': jsonEncode(answers),
+        // The lowest skill rating, see SkillRating.
+        'rate': 1.0,
         if (startDate != null && endDate != null) ...{
           'startDate': startDate.toString(),
           'endDate': endDate.toString(),

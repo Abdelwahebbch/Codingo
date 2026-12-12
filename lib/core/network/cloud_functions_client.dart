@@ -1,46 +1,27 @@
-import 'dart:convert';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:pfe_test/core/constants/backend_constants.dart';
+import 'package:pfe_test/core/error/firebase_error_mapper.dart';
 
-import 'package:http/http.dart' as http;
-import 'package:pfe_test/core/error/failures.dart';
-
-/// Calls Appwrite cloud functions over HTTP.
+/// Calls the app's Cloud Functions as the signed-in user.
 class CloudFunctionsClient {
-  CloudFunctionsClient({http.Client? httpClient})
-      : _http = httpClient ?? http.Client();
+  CloudFunctionsClient({FirebaseFunctions? functions})
+      : _functions = functions ??
+            FirebaseFunctions.instanceFor(region: CloudFunctions.region);
 
-  final http.Client _http;
+  final FirebaseFunctions _functions;
 
-  /// POSTs [body] (a JSON-encodable value or a pre-encoded string) and
-  /// returns the decoded JSON response.
-  Future<dynamic> post(String url, Object body) async {
-    final responseBody = await postRaw(url, body);
-    try {
-      return jsonDecode(responseBody);
-    } on FormatException {
-      throw const ServerFailure('Invalid response from cloud function');
-    }
-  }
-
-  /// POSTs [body] and returns the raw response body without decoding it.
-  Future<String> postRaw(String url, Object body) async {
-    try {
-      final response = await _http.post(
-        Uri.parse(url),
-        body: body is String ? body : jsonEncode(body),
-      );
-      return response.body;
-    } on http.ClientException catch (e) {
-      throw ServerFailure(e.message);
-    }
-  }
-
-  /// GETs [url] and returns the raw response body.
-  Future<String> get(String url) async {
-    try {
-      final response = await _http.get(Uri.parse(url));
-      return response.body;
-    } on http.ClientException catch (e) {
-      throw ServerFailure(e.message);
-    }
+  /// Calls the function [name] with the JSON-encodable [data] and returns
+  /// its result. Throws a `Failure` when the call fails.
+  Future<Map<String, dynamic>> call(
+    String name, [
+    Map<String, dynamic> data = const {},
+    Duration timeout = const Duration(seconds: 60),
+  ]) {
+    return guardFirebase(() async {
+      final result = await _functions
+          .httpsCallable(name, options: HttpsCallableOptions(timeout: timeout))
+          .call<Object?>(data);
+      return Map<String, dynamic>.from(result.data as Map);
+    });
   }
 }

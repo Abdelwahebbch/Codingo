@@ -12,6 +12,23 @@ val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
+// Values from the project-root .env (see .env.example).
+val dotEnv = mutableMapOf<String, String>()
+val dotEnvFile = rootProject.file("../.env")
+if (dotEnvFile.exists()) {
+    dotEnvFile.readLines()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") && it.contains("=") }
+        .forEach { line ->
+            val key = line.substringBefore("=").trim()
+            val value = line.substringAfter("=").trim().removeSurrounding("\"")
+            dotEnv[key] = value
+        }
+}
+// Google's test App ID keeps the app from crashing when .env has no value.
+val admobAppId = dotEnv["ADMOB_APP_ID"].takeUnless { it.isNullOrBlank() }
+    ?: "ca-app-pub-3940256099942544~3347511713"
+
 android {
     namespace = "com.fsg.pfe"
     compileSdk = 36
@@ -32,6 +49,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["admobAppId"] = admobAppId
     }
    signingConfigs {
         create("release") {

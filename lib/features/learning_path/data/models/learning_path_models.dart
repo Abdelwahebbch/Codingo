@@ -1,3 +1,4 @@
+import 'package:pfe_test/core/network/firestore_database.dart';
 import 'package:pfe_test/features/learning_path/domain/entities/concept.dart';
 import 'package:pfe_test/features/learning_path/domain/entities/milestone.dart';
 import 'package:pfe_test/features/missions/domain/entities/mission.dart';
@@ -6,9 +7,10 @@ DateTime? _parseDate(Object? value) =>
     value != null ? DateTime.parse(value as String) : null;
 
 abstract final class ConceptModel {
-  static Concept fromMap(Map<String, dynamic> json, List<Mission> missions) {
+  static Concept fromRow(DbRow row, List<Mission> missions) {
+    final json = row.data;
     return Concept(
-      id: json[r'$id'] as String,
+      id: row.id,
       name: json['name'] as String,
       description: json['description'] as String,
       category: json['category'] as String,
@@ -33,10 +35,10 @@ abstract final class ConceptModel {
 }
 
 abstract final class MilestoneModel {
-  static LearningPathMilestone fromMap(
-      Map<String, dynamic> json, List<Concept> concepts) {
+  static LearningPathMilestone fromRow(DbRow row, List<Concept> concepts) {
+    final json = row.data;
     return LearningPathMilestone(
-      id: json[r'$id'] as String,
+      id: row.id,
       title: json['title'] as String,
       description: json['description'] as String,
       conceptIds: List<String>.from(json['conceptIds'] as List? ?? []),

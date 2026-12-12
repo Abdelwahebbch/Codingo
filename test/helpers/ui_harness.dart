@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:pfe_test/core/ads/ad_service.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
 import 'package:pfe_test/features/learning_path/data/datasources/learning_resources_local_data_source.dart';
 import 'package:pfe_test/features/learning_path/data/repositories/learning_resources_repository_impl.dart';
@@ -19,9 +20,13 @@ import 'package:pfe_test/features/profile/presentation/providers/progress_provid
 
 import 'fakes.dart';
 
-/// Registers the local-only use cases screens read from the service locator.
+/// Registers what screens read from the service locator: the local-only use
+/// cases, and an ad service that never starts, so no ads load.
 void registerLocalUseCases() {
   final sl = GetIt.instance;
+  if (!sl.isRegistered<AdService>()) {
+    sl.registerLazySingleton(AdService.new);
+  }
   if (!sl.isRegistered<GetOnboardingQuestions>()) {
     sl.registerLazySingleton(() => const GetOnboardingQuestions(
         OnboardingQuestionsRepositoryImpl(OnboardingLocalDataSource())));

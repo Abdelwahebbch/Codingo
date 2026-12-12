@@ -16,7 +16,4 @@ abstract interface class TutorRepository {
     required Mission mission,
     required Object? answer,
   });
-
-  /// Asks the backend to generate custom missions.
-  Future<void> requestCustomMissions();
 }

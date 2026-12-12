@@ -1,10 +1,10 @@
-import 'package:pfe_test/core/constants/appwrite_constants.dart';
-import 'package:pfe_test/core/network/appwrite_database.dart';
+import 'package:pfe_test/core/constants/backend_constants.dart';
+import 'package:pfe_test/core/network/firestore_database.dart';
 
 class FeedbackRemoteDataSource {
   FeedbackRemoteDataSource(this._db);
 
-  final AppwriteDatabase _db;
+  final FirestoreDatabase _db;
 
   Future<void> sendFeedback({
     required String userId,

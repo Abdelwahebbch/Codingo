@@ -46,3 +46,17 @@ L'approche repose sur le **"Learning by Doing"** (apprendre par la pratique). L'
 
 ## 6. Conclusion
 Le succès de cette application repose sur l'équilibre entre la rigueur académique du génie logiciel et l'aspect ludique de la gamification. L'architecture technique (Flutter + LLM + Base de données structurée) répond directement à ces besoins en offrant une expérience utilisateur moderne, engageante et hautement éducative.
+
+## Backend (Firebase)
+L'application utilise Firebase Auth (e-mail et connexion Google native Android), Cloud Firestore, Cloud Storage et Cloud Functions (région `europe-west3`). Les fonctions (`functions/`) appellent Gemini pour le tuteur, la correction, les missions, le parcours et les quiz.
+
+**Mise en place**
+1. Placer `google-services.json` dans `android/app/`. Pour la connexion Google, enregistrer dans Firebase l'empreinte SHA-1 de chaque certificat de signature (debug, upload et Play App Signing), activer le fournisseur Google, puis télécharger le fichier à nouveau.
+2. `npm --prefix functions install`
+3. `firebase functions:secrets:set GEMINI_API_KEY`
+4. `firebase deploy`
+
+**Tests**
+- `flutter test` et `npm --prefix functions test`
+- Règles de sécurité : `firebase emulators:exec --only firestore,storage --project demo-rules "npm --prefix functions run test:rules"`
+- Bout en bout, avec les émulateurs Firebase : voir `integration_test/firebase_flow_test.dart`.

@@ -70,7 +70,7 @@ class PersistentCacheStore implements CacheStore {
   })  : _preferences = preferences ?? SharedPreferences.getInstance,
         _now = clock ?? DateTime.now;
 
-  static const _version = 1;
+  static const _version = 2;
   static const _prefix = 'codingo.cache.v$_version.';
   static const _anyVersion = 'codingo.cache.v';
 

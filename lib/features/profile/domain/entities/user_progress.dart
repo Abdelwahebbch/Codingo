@@ -52,6 +52,8 @@ class UserProgress {
   int rank;
   int nbMissions;
   List<String> earnedBadges;
+
+  /// URL of the avatar, or empty.
   String imageId;
   String bio;
   String email;

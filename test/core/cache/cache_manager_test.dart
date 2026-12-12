@@ -1,9 +1,9 @@
-import 'package:appwrite/appwrite.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pfe_test/core/cache/cache_manager.dart';
 import 'package:pfe_test/core/cache/cache_policy.dart';
 import 'package:pfe_test/core/cache/cache_store.dart';
-import 'package:pfe_test/core/error/appwrite_error_mapper.dart';
+import 'package:pfe_test/core/error/firebase_error_mapper.dart';
 import 'package:pfe_test/core/error/failures.dart';
 
 void main() {
@@ -19,9 +19,12 @@ void main() {
     fetches = 0;
   });
 
-  final offline = AppwriteException('SocketException: no route'); // no code
-  final notFound = AppwriteException('missing', 404);
-  final serverError = AppwriteException('boom', 500);
+  final offline =
+      FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+  final notFound =
+      FirebaseException(plugin: 'cloud_firestore', code: 'not-found');
+  final serverError =
+      FirebaseException(plugin: 'cloud_firestore', code: 'internal');
 
   Future<Map<String, dynamic>> read(
     CachePolicy policy, {
@@ -41,7 +44,7 @@ void main() {
         };
       },
       isOffline: isOfflineError,
-      isGone: (e) => e is AppwriteException && e.code == 404,
+      isGone: (e) => e is FirebaseException && e.code == 'not-found',
     );
   }
 
@@ -182,8 +185,8 @@ void main() {
   });
 
   test('network errors map to NetworkFailure', () {
-    expect(mapAppwriteException(offline), isA<NetworkFailure>());
-    expect(mapAppwriteException(notFound), isA<NotFoundFailure>());
+    expect(mapFirebaseException(offline), isA<NetworkFailure>());
+    expect(mapFirebaseException(notFound), isA<NotFoundFailure>());
     expect(isOfflineError(const NetworkFailure()), isTrue);
     expect(isOfflineError(serverError), isFalse);
   });

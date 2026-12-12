@@ -1,4 +1,6 @@
-import 'package:pfe_test/core/error/appwrite_error_mapper.dart';
+import 'package:flutter/foundation.dart';
+import 'package:pfe_test/core/error/failures.dart';
+import 'package:pfe_test/core/error/firebase_error_mapper.dart';
 import 'package:pfe_test/features/missions/data/datasources/mission_remote_data_source.dart';
 import 'package:pfe_test/features/missions/data/models/mission_model.dart';
 import 'package:pfe_test/features/missions/domain/entities/chat_message.dart';
@@ -14,16 +16,25 @@ class MissionRepositoryImpl implements MissionRepository {
 
   @override
   Future<List<Mission>> getDailyMissions(String userId) {
-    return guardAppwrite(() async {
+    return guardFirebase(() async {
       final today = _clock().toUtc();
-      final missions = await _remote.getMissionsCreatedOn(userId, _day(today));
+      final missions = await _remote.getMissionsCreatedOn(userId, today);
       if (missions.isNotEmpty) return missions;
       final yesterday = today.subtract(const Duration(days: 1));
-      return _remote.getMissionsCreatedOn(userId, _day(yesterday));
+      final previous = await _remote.getMissionsCreatedOn(userId, yesterday);
+      if (previous.isNotEmpty) return previous;
+
+      // Missions are generated every night for active learners only: ask for
+      // some when coming back after a break, or when no template matched.
+      try {
+        await _remote.requestDailyMissions();
+      } on Failure catch (e) {
+        debugPrint('MissionRepository - no daily missions: $e');
+        return const [];
+      }
+      return _remote.getMissionsCreatedOn(userId, today);
     });
   }
-
-  static String _day(DateTime utc) => utc.toIso8601String().split('T').first;
 
   @override
   Future<void> createMissionsFromTemplates({
@@ -31,14 +42,14 @@ class MissionRepositoryImpl implements MissionRepository {
     required String journey,
     required String language,
   }) {
-    return guardAppwrite(() => _remote.createMissionsFromTemplates(
+    return guardFirebase(() => _remote.createMissionsFromTemplates(
         userId: userId, journey: journey, language: language));
   }
 
   @override
   Future<void> markCompleted(String missionId,
       {required double rate, String? solution}) {
-    return guardAppwrite(() => _remote.update(missionId, {
+    return guardFirebase(() => _remote.update(missionId, {
           'isCompleted': true,
           'rate': rate,
           if (solution != null) 'solution': solution,
@@ -47,7 +58,7 @@ class MissionRepositoryImpl implements MissionRepository {
 
   @override
   Future<void> markSurrendered(String missionId) {
-    return guardAppwrite(() async {
+    return guardFirebase(() async {
       await _remote.update(missionId, {'Surrendered': true});
       await _remote.update(missionId, {'rate': 0.0});
     });
@@ -55,17 +66,17 @@ class MissionRepositoryImpl implements MissionRepository {
 
   @override
   Future<void> updateAiPointsUsed(String missionId, int aiPointsUsed) =>
-      guardAppwrite(
+      guardFirebase(
           () => _remote.update(missionId, {'aiPointsUsed': aiPointsUsed}));
 
   @override
   Future<void> updateFailures(String missionId, int nbFailed) =>
-      guardAppwrite(() => _remote.update(missionId, {'nbFailed': nbFailed}));
+      guardFirebase(() => _remote.update(missionId, {'nbFailed': nbFailed}));
 
   @override
   Future<void> updateConversation(
           String missionId, List<ChatMessage> conversation) =>
-      guardAppwrite(() => _remote.update(missionId, {
+      guardFirebase(() => _remote.update(missionId, {
             'conversation':
                 conversation.map(MissionModel.encodeMessage).toList(),
           }));

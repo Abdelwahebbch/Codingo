@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:pfe_test/core/constants/appwrite_constants.dart';
 import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
@@ -71,9 +70,7 @@ class SettingsScreen extends StatelessWidget {
             child: Row(
               children: [
                 GradientAvatar(
-                  imageUrl: progress.imageId.isEmpty
-                      ? null
-                      : AppwriteConstants.avatarUrl(progress.imageId),
+                  imageUrl: progress.imageId.isEmpty ? null : progress.imageId,
                   radius: 26,
                 ),
                 const SizedBox(width: 14),
