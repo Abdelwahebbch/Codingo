@@ -19,5 +19,16 @@ abstract interface class AuthRepository {
   /// `CancelledFailure` when the user closes the account picker.
   Future<void> signInWithGoogle();
 
+  /// Emails a link to choose a new password. Completes normally when no
+  /// account has this [email].
+  Future<void> sendPasswordReset(String email);
+
+  /// Permanently deletes the signed-in account and its data, then signs out.
+  ///
+  /// The user confirms with their [password], or by picking their Google
+  /// account when it is null. Throws an `UnauthorizedFailure` when that is
+  /// not the right one, and a `CancelledFailure` when the picker is closed.
+  Future<void> deleteAccount({String? password});
+
   Future<void> signOut();
 }

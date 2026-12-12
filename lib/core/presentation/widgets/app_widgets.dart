@@ -126,7 +126,7 @@ class GradientButton extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Center(
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
+                    duration: const Duration(milliseconds: 150),
                     transitionBuilder: (child, animation) => FadeTransition(
                       opacity: animation,
                       child: ScaleTransition(scale: animation, child: child),
@@ -297,6 +297,15 @@ class EmptyState extends StatelessWidget {
   }
 }
 
+/// The picture at [url], decoded at about the size of a circle of [radius]
+/// instead of at full size. Cached on disk.
+ImageProvider avatarImage(BuildContext context, String url, double radius) {
+  final pixels = radius * 2 * MediaQuery.devicePixelRatioOf(context);
+  // Half as much again, so wide pictures still fill the circle sharply.
+  return ResizeImage(CachedNetworkImageProvider(url),
+      width: (pixels * 1.5).round());
+}
+
 /// A circular avatar with a gradient ring. Shows [imageUrl] or an icon.
 class GradientAvatar extends StatelessWidget {
   const GradientAvatar({
@@ -330,7 +339,7 @@ class GradientAvatar extends StatelessWidget {
           backgroundColor: AppTheme.primaryColor,
           // Avatars are cached on disk, so they show instantly and offline.
           backgroundImage:
-              hasImage ? CachedNetworkImageProvider(imageUrl!) : null,
+              hasImage ? avatarImage(context, imageUrl!, radius) : null,
           child: hasImage
               ? null
               : Icon(Icons.person, color: Colors.white, size: radius),
@@ -340,7 +349,8 @@ class GradientAvatar extends StatelessWidget {
   }
 }
 
-/// Soft brand-coloured glows drifting slowly behind [child].
+/// Soft brand-coloured glows behind [child]. They drift into place once and
+/// then rest: moving them forever would redraw the whole screen every frame.
 class AmbientBackground extends StatefulWidget {
   const AmbientBackground({super.key, required this.child});
 
@@ -354,22 +364,25 @@ class _AmbientBackgroundState extends State<AmbientBackground>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 14),
+    duration: const Duration(milliseconds: 900),
   );
+  late final CurvedAnimation _drift =
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (reduceMotion) {
-      _controller.stop();
-    } else if (!_controller.isAnimating) {
-      _controller.repeat();
+    if (_controller.isAnimating || _controller.isCompleted) return;
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
     }
   }
 
   @override
   void dispose() {
+    _drift.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -382,17 +395,14 @@ class _AmbientBackgroundState extends State<AmbientBackground>
         Positioned.fill(
           child: RepaintBoundary(
             child: AnimatedBuilder(
-              animation: _controller,
-              builder: (context, _) {
-                final t = _controller.value * 2 * math.pi;
-                return CustomPaint(
-                  painter: _GlowPainter(
-                    t: t,
-                    strength: strength,
-                    background: context.theme.scaffoldBackgroundColor,
-                  ),
-                );
-              },
+              animation: _drift,
+              builder: (context, _) => CustomPaint(
+                painter: _GlowPainter(
+                  t: _drift.value * math.pi / 2,
+                  strength: strength,
+                  background: context.theme.scaffoldBackgroundColor,
+                ),
+              ),
             ),
           ),
         ),

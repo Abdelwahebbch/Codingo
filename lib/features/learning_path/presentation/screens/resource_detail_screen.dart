@@ -207,7 +207,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
               ),
               const SizedBox(height: 22),
               FadeSlideIn(
-                delay: const Duration(milliseconds: 80),
+                delay: const Duration(milliseconds: 40),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -233,7 +233,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
               ),
               const SizedBox(height: 22),
               FadeSlideIn(
-                delay: const Duration(milliseconds: 140),
+                delay: const Duration(milliseconds: 70),
                 child: AppCard(
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Column(
@@ -278,7 +278,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                       const SizedBox(height: 10),
                       TweenAnimationBuilder<double>(
                         tween: Tween(end: _completionPercentage / 100),
-                        duration: const Duration(milliseconds: 700),
+                        duration: const Duration(milliseconds: 450),
                         curve: Curves.easeOutCubic,
                         builder: (context, v, _) => ClipRRect(
                           borderRadius: BorderRadius.circular(8),

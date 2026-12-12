@@ -201,7 +201,7 @@ class _MissionDetailScreenState extends State<MissionDetailScreen> {
           ),
           const SizedBox(height: 16),
           FadeSlideIn(
-            delay: const Duration(milliseconds: 100),
+            delay: const Duration(milliseconds: 50),
             child: _buildChallengeInterface(context),
           ),
         ],
@@ -360,7 +360,7 @@ class _MissionDetailScreenState extends State<MissionDetailScreen> {
       context: context,
       barrierDismissible: !isCorrect,
       barrierLabel: 'Result',
-      transitionDuration: const Duration(milliseconds: 450),
+      transitionDuration: const Duration(milliseconds: 260),
       pageBuilder: (context, _, __) => _ResultDialog(
         isCorrect: isCorrect,
         message: isCorrect
@@ -493,7 +493,7 @@ class _ResultDialog extends StatelessWidget {
               children: [
                 TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: 1),
-                  duration: const Duration(milliseconds: 700),
+                  duration: const Duration(milliseconds: 500),
                   curve: Curves.elasticOut,
                   builder: (context, t, child) =>
                       Transform.scale(scale: t, child: child),

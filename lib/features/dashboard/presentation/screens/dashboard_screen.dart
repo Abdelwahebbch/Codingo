@@ -25,6 +25,10 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   int _currentIndex = 0;
 
+  /// Tabs opened so far. A tab is built on first use, then kept, so going
+  /// back to it is instant and keeps its scroll position.
+  final _opened = {0};
+
   @override
   void initState() {
     super.initState();
@@ -51,21 +55,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ];
 
     return Scaffold(
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 320),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.97, end: 1).animate(animation),
-            child: child,
-          ),
-        ),
-        child: KeyedSubtree(
-          key: ValueKey(_currentIndex),
-          child: screens[_currentIndex],
-        ),
+      body: IndexedStack(
+        index: _currentIndex,
+        sizing: StackFit.expand,
+        children: [
+          for (var i = 0; i < screens.length; i++)
+            if (_opened.contains(i))
+              _Tab(isActive: i == _currentIndex, child: screens[i])
+            else
+              const SizedBox.shrink(),
+        ],
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
@@ -78,8 +77,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             child: NavigationBar(
               selectedIndex: _currentIndex,
-              onDestinationSelected: (value) =>
-                  setState(() => _currentIndex = value),
+              animationDuration: const Duration(milliseconds: 250),
+              onDestinationSelected: (value) => setState(() {
+                _currentIndex = value;
+                _opened.add(value);
+              }),
               destinations: const [
                 NavigationDestination(
                     icon: Icon(Icons.home_outlined),
@@ -101,6 +103,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One dashboard tab. Fades in when it is shown again; its animations stop
+/// while it is hidden.
+class _Tab extends StatelessWidget {
+  const _Tab({required this.isActive, required this.child});
+
+  final bool isActive;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TickerMode(
+      enabled: isActive,
+      child: AnimatedOpacity(
+        opacity: isActive ? 1 : 0,
+        duration: Duration(milliseconds: isActive ? 160 : 0),
+        curve: Curves.easeOut,
+        // The tabs are all alive at once, so they cannot share the route's
+        // scroll controller.
+        child: PrimaryScrollController.none(child: child),
       ),
     );
   }
@@ -184,12 +210,12 @@ class DashboardHome extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
                 FadeSlideIn(
-                  delay: const Duration(milliseconds: 80),
+                  delay: const Duration(milliseconds: 40),
                   child: ProgressCard(user: user),
                 ),
                 const SizedBox(height: 28),
                 FadeSlideIn(
-                  delay: const Duration(milliseconds: 160),
+                  delay: const Duration(milliseconds: 80),
                   child: SectionHeader(
                     "Today's missions",
                     trailing: missions.isEmpty
@@ -209,7 +235,7 @@ class DashboardHome extends StatelessWidget {
             if (missions.isEmpty)
               const SliverToBoxAdapter(
                 child: FadeSlideIn(
-                  delay: Duration(milliseconds: 220),
+                  delay: Duration(milliseconds: 110),
                   child: EmptyState(
                     icon: Icons.rocket_launch_outlined,
                     title: 'No missions at the moment',

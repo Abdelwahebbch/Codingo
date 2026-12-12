@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same as _splashBackground in splash_screen.dart, so the app opens
+         straight into the splash without a white or black flash. -->
+    <color name="splash_background">#0B0D1A</color>
+</resources>

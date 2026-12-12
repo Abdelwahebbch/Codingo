@@ -378,7 +378,7 @@ class ResourceThumbnail extends StatelessWidget {
       child: CachedNetworkImage(
         imageUrl: url,
         fit: BoxFit.cover,
-        fadeInDuration: const Duration(milliseconds: 400),
+        fadeInDuration: const Duration(milliseconds: 180),
         errorWidget: (_, __, ___) => Center(
           child: Icon(Icons.image_not_supported_outlined,
               color: context.colors.onSurfaceVariant),

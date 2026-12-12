@@ -29,6 +29,10 @@ class _FakeAuthRepository implements AuthRepository {
   Future<void> signInWithGoogle() async {}
   @override
   Future<void> signOut() async {}
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+  @override
+  Future<void> deleteAccount({String? password}) async {}
 }
 
 Future<PartyProvider> providerFor(FakePartyRepository repo, AppUser user,
@@ -40,6 +44,8 @@ Future<PartyProvider> providerFor(FakePartyRepository repo, AppUser user,
     signUp: SignUp(authRepo),
     signInWithGoogle: SignInWithGoogle(authRepo),
     signOut: SignOut(authRepo),
+    sendPasswordReset: SendPasswordReset(authRepo),
+    deleteAccount: DeleteAccount(authRepo),
   );
   await auth.init();
   final progress = UserProgress(username: user.name, progLanguage: 'python')

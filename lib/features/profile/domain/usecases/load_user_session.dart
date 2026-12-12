@@ -53,6 +53,14 @@ class LoadUserSession implements UseCase<UserSession, LoadUserSessionParams> {
 
   @override
   Future<UserSession> call(LoadUserSessionParams p) async {
+    // These need nothing from the profile: start them right away. Errors are
+    // handled where they are awaited, or do not matter on a first login.
+    final goalsRequest = _goals.getGoals(p.userId).then<UserGoals?>((g) => g,
+        onError: (Object e) => e is NotFoundFailure ? null : throw e)
+      ..ignore();
+    final learningPathRequest = _learningPaths.getLearningPath(p.userId)
+      ..ignore();
+
     final UserProgress progress;
     try {
       progress = await _profile.getProfile(
@@ -64,13 +72,12 @@ class LoadUserSession implements UseCase<UserSession, LoadUserSessionParams> {
       return UserSession(progress: UserProgress.empty(), isFirstLogin: true);
     }
 
-    // Independent requests: run them together. Future.wait rethrows the
-    // first original error.
+    // The rank depends on the profile, and loading missions may create them
+    // from it. Future.wait rethrows the first original error.
     final results = await Future.wait<Object?>([
       _profile.getRank(progress.experience),
       _missions.getDailyMissions(p.userId),
-      _goals.getGoals(p.userId).then<UserGoals?>((g) => g,
-          onError: (Object e) => e is NotFoundFailure ? null : throw e),
+      goalsRequest,
     ]);
     final userGoals = results[2] as UserGoals?;
     progress
@@ -86,7 +93,7 @@ class LoadUserSession implements UseCase<UserSession, LoadUserSessionParams> {
 
     LearningPath? learningPath;
     try {
-      learningPath = await _learningPaths.getLearningPath(p.userId);
+      learningPath = await learningPathRequest;
     } on NotFoundFailure {
       developer.log('LoadUserSession - no learning path yet, requesting one');
       _learningPaths

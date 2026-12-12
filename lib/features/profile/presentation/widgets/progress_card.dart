@@ -87,7 +87,7 @@ class ProgressCard extends StatelessWidget {
                                       fontWeight: FontWeight.w700)),
                               TweenAnimationBuilder<int>(
                                 tween: IntTween(begin: 1, end: user.userLevel),
-                                duration: const Duration(milliseconds: 900),
+                                duration: const Duration(milliseconds: 500),
                                 curve: Curves.easeOutCubic,
                                 builder: (context, value, _) => Text(
                                   '$value',
@@ -104,7 +104,7 @@ class ProgressCard extends StatelessWidget {
                                 child: TweenAnimationBuilder<int>(
                                   tween:
                                       IntTween(begin: 0, end: user.totalPoints),
-                                  duration: const Duration(milliseconds: 1500),
+                                  duration: const Duration(milliseconds: 700),
                                   curve: Curves.easeOutQuart,
                                   builder: (context, value, _) => Text(
                                     '$value 💎',
@@ -142,7 +142,7 @@ class ProgressCard extends StatelessWidget {
                     const SizedBox(height: 18),
                     TweenAnimationBuilder<double>(
                       tween: Tween<double>(begin: 0, end: progress),
-                      duration: const Duration(milliseconds: 1600),
+                      duration: const Duration(milliseconds: 700),
                       curve: Curves.easeOutQuart,
                       builder: (context, value, _) => Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

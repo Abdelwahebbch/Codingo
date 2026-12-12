@@ -190,7 +190,7 @@ class _SmartOnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(height: 12),
                 TweenAnimationBuilder<double>(
                   tween: Tween(end: progress),
-                  duration: const Duration(milliseconds: 500),
+                  duration: const Duration(milliseconds: 300),
                   curve: Curves.easeOutCubic,
                   builder: (context, value, _) => Container(
                     height: 8,
@@ -213,7 +213,7 @@ class _SmartOnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(height: 32),
                 Expanded(
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 400),
+                    duration: const Duration(milliseconds: 250),
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
                     transitionBuilder: (child, animation) {

@@ -15,17 +15,23 @@ class AuthProvider extends ChangeNotifier {
     required SignUp signUp,
     required SignInWithGoogle signInWithGoogle,
     required SignOut signOut,
+    required SendPasswordReset sendPasswordReset,
+    required DeleteAccount deleteAccount,
   })  : _getCurrentUser = getCurrentUser,
         _signIn = signIn,
         _signUp = signUp,
         _signInWithGoogle = signInWithGoogle,
-        _signOut = signOut;
+        _signOut = signOut,
+        _sendPasswordReset = sendPasswordReset,
+        _deleteAccount = deleteAccount;
 
   final GetCurrentUser _getCurrentUser;
   final SignIn _signIn;
   final SignUp _signUp;
   final SignInWithGoogle _signInWithGoogle;
   final SignOut _signOut;
+  final SendPasswordReset _sendPasswordReset;
+  final DeleteAccount _deleteAccount;
 
   AppUser? _currentUser;
   bool _isLoading = false;
@@ -89,6 +95,19 @@ class AuthProvider extends ChangeNotifier {
     } finally {
       _setLoading(false);
     }
+  }
+
+  Future<void> sendPasswordReset(String email) => _sendPasswordReset(email);
+
+  /// Deletes the account. See [DeleteAccountParams] for [password].
+  ///
+  /// Listeners only hear about it once it is done: they reload the session
+  /// on any earlier change, which would create the profile again.
+  Future<void> deleteAccount({String? password}) async {
+    await _deleteAccount(DeleteAccountParams(password: password));
+    _currentUser = null;
+    _status = AuthStatus.unauthenticated;
+    notifyListeners();
   }
 
   /// Runs an auth action, then refreshes the session state.

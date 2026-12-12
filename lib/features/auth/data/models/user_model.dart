@@ -6,6 +6,7 @@ class UserModel extends AppUser {
     required super.id,
     required super.email,
     required super.name,
+    required super.hasPassword,
   });
 
   factory UserModel.fromFirebaseUser(User user) {
@@ -13,6 +14,8 @@ class UserModel extends AppUser {
       id: user.uid,
       email: user.email ?? '',
       name: user.displayName ?? '',
+      hasPassword: user.providerData
+          .any((p) => p.providerId == EmailAuthProvider.PROVIDER_ID),
     );
   }
 }

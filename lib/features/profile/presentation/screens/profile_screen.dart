@@ -86,7 +86,7 @@ class ProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           FadeSlideIn(
-            delay: const Duration(milliseconds: 100),
+            delay: const Duration(milliseconds: 50),
             child: Row(
               children: [
                 _StatCard(
@@ -112,7 +112,7 @@ class ProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           FadeSlideIn(
-            delay: const Duration(milliseconds: 200),
+            delay: const Duration(milliseconds: 100),
             child: AppCard(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -165,7 +165,7 @@ class _StatCard extends StatelessWidget {
             const SizedBox(height: 10),
             TweenAnimationBuilder<int>(
               tween: IntTween(begin: 0, end: value),
-              duration: const Duration(milliseconds: 1100),
+              duration: const Duration(milliseconds: 600),
               curve: Curves.easeOutCubic,
               builder: (context, v, _) => FittedBox(
                 child: Text('$prefix$v',

@@ -58,10 +58,8 @@ class MissionRepositoryImpl implements MissionRepository {
 
   @override
   Future<void> markSurrendered(String missionId) {
-    return guardFirebase(() async {
-      await _remote.update(missionId, {'Surrendered': true});
-      await _remote.update(missionId, {'rate': 0.0});
-    });
+    return guardFirebase(
+        () => _remote.update(missionId, {'Surrendered': true, 'rate': 0.0}));
   }
 
   @override

@@ -4,6 +4,7 @@ import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
 import 'package:pfe_test/features/auth/presentation/screens/login_screen.dart';
+import 'package:pfe_test/features/auth/presentation/widgets/delete_account_dialog.dart';
 import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
 import 'package:pfe_test/features/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:pfe_test/features/settings/presentation/screens/edit_prog_lang_screen.dart';
@@ -43,6 +44,23 @@ class SettingsScreen extends StatelessWidget {
       (route) => false,
     );
     await auth.signOut();
+  }
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final deleted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const DeleteAccountDialog(),
+    );
+    if (deleted != true) return;
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
+    messenger.showSnackBar(
+        const SnackBar(content: Text('Your account was deleted.')));
   }
 
   @override
@@ -176,6 +194,12 @@ class SettingsScreen extends StatelessWidget {
             ),
             icon: const Icon(Icons.logout_rounded),
             label: const Text('LOG OUT'),
+          )),
+          const SizedBox(height: 8),
+          step(TextButton(
+            onPressed: () => _deleteAccount(context),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.errorColor),
+            child: const Text('Delete account'),
           )),
           const SizedBox(height: 16),
           Center(

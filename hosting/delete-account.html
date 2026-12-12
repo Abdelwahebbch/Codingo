@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delete your Codingo account</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0f111a; color: #e8e9f3; font: 16px/1.6 system-ui, sans-serif; }
+    main { max-width: 34rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+    h1 { font-size: 1.75rem; line-height: 1.25; margin: 0 0 .75rem; }
+    h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+    ul, ol { margin: 0; padding-left: 1.25rem; }
+    form { margin-top: 1rem; padding: 1.25rem; background: #1c1f2e; border-radius: 16px; }
+    label { display: block; margin-bottom: .9rem; font-weight: 600; }
+    input { display: block; width: 100%; margin-top: .3rem; padding: .75rem; font: inherit; color: inherit;
+      background: #0f111a; border: 1px solid #4a4f6b; border-radius: 10px; }
+    button { width: 100%; padding: .8rem; font: inherit; font-weight: 700; border-radius: 10px; cursor: pointer;
+      border: 1px solid #4a4f6b; background: transparent; color: inherit; }
+    button.danger { background: #c62f3f; border-color: #c62f3f; color: #fff; }
+    button:disabled { opacity: .6; cursor: default; }
+    :focus-visible { outline: 3px solid #8b7bff; outline-offset: 2px; }
+    .or { margin: .8rem 0; text-align: center; color: #a9adc6; }
+    #status { margin: 1rem 0 0; min-height: 1.6em; }
+    #status.error { color: #ff8e99; }
+    #status.done { color: #6fe3a5; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Delete your Codingo account</h1>
+  <p>This page deletes your account in the Codingo app, with its data. It cannot be undone.</p>
+
+  <h2>In the app</h2>
+  <p>Open <strong>Settings</strong>, then tap <strong>Delete account</strong>.</p>
+
+  <h2>Without the app</h2>
+  <ol>
+    <li>Sign in below with the account you want to delete.</li>
+    <li>Confirm the deletion. It starts right away.</li>
+  </ol>
+  <form id="form">
+    <label>Email <input id="email" type="email" autocomplete="email" required></label>
+    <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+    <button class="danger">Delete my account</button>
+    <p class="or">or</p>
+    <button type="button" id="google">Continue with Google</button>
+    <p id="status" role="status"></p>
+  </form>
+
+  <h2>What is deleted</h2>
+  <ul>
+    <li>Your account, name, email address and profile picture</li>
+    <li>Your profile, goals, XP, badges, missions and learning path</li>
+    <li>Your conversations with the AI tutor and the feedback you sent</li>
+  </ul>
+
+  <h2>What is kept</h2>
+  <p>Scores of finished multiplayer games stay in the other players' history, under the name
+    “Deleted user” and without your picture.</p>
+</main>
+
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js';
+  import {
+    connectAuthEmulator, getAuth, GoogleAuthProvider, inMemoryPersistence, setPersistence,
+    signInWithEmailAndPassword, signInWithPopup, signOut,
+  } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
+  import {
+    connectFunctionsEmulator, getFunctions, httpsCallable,
+  } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-functions.js';
+
+  const form = document.getElementById('form');
+  const status = document.getElementById('status');
+  const show = (text, kind = '') => { status.textContent = text; status.className = kind; };
+
+  const WRONG_LOGIN = 'Wrong email or password. If you signed up with Google, use the Google button.';
+  const ERRORS = {
+    'auth/invalid-credential': WRONG_LOGIN,
+    'auth/wrong-password': WRONG_LOGIN,
+    'auth/user-not-found': WRONG_LOGIN,
+    'auth/invalid-email': 'Enter a valid email address.',
+    'auth/too-many-requests': 'Too many attempts. Try again later.',
+    'auth/network-request-failed': 'No internet connection.',
+    'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups and try again.',
+  };
+
+  // Firebase Hosting serves the project's own configuration here.
+  const app = initializeApp(await (await fetch('/__/firebase/init.json')).json());
+  const auth = getAuth(app);
+  const functions = getFunctions(app, 'europe-west3');
+  if (location.hostname === 'localhost') {
+    connectAuthEmulator(auth, 'http://localhost:9099');
+    connectFunctionsEmulator(functions, 'localhost', 5001);
+  }
+
+  async function deleteAfter(signIn) {
+    const buttons = form.querySelectorAll('button');
+    buttons.forEach((b) => { b.disabled = true; });
+    show('Signing in…');
+    try {
+      await setPersistence(auth, inMemoryPersistence);
+      const { user } = await signIn();
+      if (!confirm(`Permanently delete the Codingo account ${user.email}?`)) {
+        show('Nothing was deleted.');
+        return;
+      }
+      show('Deleting your account…');
+      await httpsCallable(functions, 'deleteAccount', { timeout: 300000 })();
+      form.reset();
+      show('Your account was deleted.', 'done');
+    } catch (error) {
+      const closed = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(error.code);
+      show(closed ? '' : ERRORS[error.code] ?? 'Your account could not be deleted. Try again later.', 'error');
+    } finally {
+      await signOut(auth).catch(() => {});
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    deleteAfter(() => signInWithEmailAndPassword(
+      auth, form.querySelector('#email').value.trim(), form.querySelector('#password').value));
+  });
+  document.getElementById('google').addEventListener('click', () => {
+    const provider = new GoogleAuthProvider();
+    // Never delete an account the browser picked by itself.
+    provider.setCustomParameters({ prompt: 'select_account' });
+    deleteAfter(() => signInWithPopup(auth, provider));
+  });
+</script>
+</body>
+</html>

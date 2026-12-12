@@ -43,7 +43,7 @@ class PartyHomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 32),
             FadeSlideIn(
-              delay: const Duration(milliseconds: 100),
+              delay: const Duration(milliseconds: 50),
               child: _ModeCard(
                 title: 'Create Party',
                 subtitle: 'Host a new game and invite friends with a code',
@@ -59,7 +59,7 @@ class PartyHomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             FadeSlideIn(
-              delay: const Duration(milliseconds: 200),
+              delay: const Duration(milliseconds: 100),
               child: _ModeCard(
                 title: 'Join Party',
                 subtitle: 'Enter a code or pick a public party',
@@ -74,7 +74,7 @@ class PartyHomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 28),
             const FadeSlideIn(
-              delay: Duration(milliseconds: 300),
+              delay: Duration(milliseconds: 150),
               child: _HowItWorks(),
             ),
           ],
@@ -205,7 +205,8 @@ class _HowItWorks extends StatelessWidget {
   }
 }
 
-/// The controller icon, bobbing gently.
+/// The controller icon. It bobs gently a few times, then rests: moving it
+/// forever would redraw the whole screen every frame.
 class _FloatingIcon extends StatefulWidget {
   const _FloatingIcon();
 
@@ -219,6 +220,8 @@ class _FloatingIconState extends State<_FloatingIcon>
     vsync: this,
     duration: const Duration(milliseconds: 2400),
   );
+  late final CurvedAnimation _curve =
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
 
   @override
   void didChangeDependencies() {
@@ -226,25 +229,25 @@ class _FloatingIconState extends State<_FloatingIcon>
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       _controller.stop();
     } else if (!_controller.isAnimating) {
-      _controller.repeat(reverse: true);
+      _controller.repeat(reverse: true, count: 4);
     }
   }
 
   @override
   void dispose() {
+    _curve.dispose();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final curve = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
     return AnimatedBuilder(
-      animation: curve,
+      animation: _curve,
       builder: (context, child) => Transform.translate(
-        offset: Offset(0, -6 * curve.value),
+        offset: Offset(0, -6 * _curve.value),
         child:
-            Transform.rotate(angle: 0.05 * (curve.value - 0.5), child: child),
+            Transform.rotate(angle: 0.05 * (_curve.value - 0.5), child: child),
       ),
       child: Container(
         height: 84,

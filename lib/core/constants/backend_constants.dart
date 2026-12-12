@@ -27,4 +27,5 @@ abstract final class CloudFunctions {
   static const String createLearningPath = 'createLearningPath';
   static const String createConceptMissions = 'createConceptMissions';
   static const String createPartyQuizzes = 'createPartyQuizzes';
+  static const String deleteAccount = 'deleteAccount';
 }

@@ -6,6 +6,11 @@
     "indexes": "firestore.indexes.json"
   },
   "storage": { "rules": "storage.rules" },
+  "hosting": {
+    "public": "hosting",
+    "cleanUrls": true,
+    "ignore": ["**/.*"]
+  },
   "functions": [
     {
       "source": "functions",

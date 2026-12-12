@@ -5,6 +5,7 @@ import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
 import 'package:pfe_test/features/auth/presentation/utils/post_sign_in_navigation.dart';
 import 'package:pfe_test/features/auth/presentation/widgets/auth_widgets.dart';
+import 'package:pfe_test/features/auth/presentation/widgets/forgot_password_dialog.dart';
 import 'package:pfe_test/features/auth/presentation/widgets/google_sign_in_button.dart';
 import 'package:provider/provider.dart';
 
@@ -73,6 +74,18 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _forgotPassword() async {
+    final email = await showDialog<String>(
+      context: context,
+      builder: (_) =>
+          ForgotPasswordDialog(initialEmail: _emailController.text.trim()),
+    );
+    if (email == null || !mounted) return;
+    _emailController.text = email;
+    _snack('If $email has an account, a link to choose a new password is on '
+        'its way. Check your spam folder too.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = context.theme.textTheme;
@@ -118,7 +131,7 @@ class _LoginScreenState extends State<LoginScreen> {
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(
-            onPressed: () {},
+            onPressed: _forgotPassword,
             child: const Text('Forgot password?'),
           ),
         ),

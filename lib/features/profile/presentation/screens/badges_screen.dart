@@ -113,7 +113,7 @@ class _SummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: total == 0 ? 0 : unlocked / total),
-        duration: const Duration(milliseconds: 1200),
+        duration: const Duration(milliseconds: 600),
         curve: Curves.easeOutCubic,
         builder: (context, value, _) => Row(
           children: [
@@ -248,7 +248,7 @@ class _BadgeCard extends StatelessWidget {
           children: [
             TweenAnimationBuilder<double>(
               tween: Tween(begin: 0.4, end: 1),
-              duration: const Duration(milliseconds: 600),
+              duration: const Duration(milliseconds: 450),
               curve: Curves.elasticOut,
               builder: (context, scale, child) =>
                   Transform.scale(scale: scale, child: child),
@@ -327,7 +327,7 @@ class _ProgressList extends StatelessWidget {
                 Expanded(
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0, end: value),
-                    duration: Duration(milliseconds: 900 + index * 80),
+                    duration: const Duration(milliseconds: 500),
                     curve: Curves.easeOutCubic,
                     builder: (context, v, _) => Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

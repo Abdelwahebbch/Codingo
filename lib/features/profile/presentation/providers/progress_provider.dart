@@ -110,7 +110,8 @@ class ProgressProvider extends ChangeNotifier {
   void _onAuthChanged() {
     switch (_authProvider.status) {
       case AuthStatus.authenticated:
-        init();
+        // An action is still running, such as signing out.
+        if (!_authProvider.isLoading) init();
       case AuthStatus.unauthenticated:
         _clearData();
       case AuthStatus.uninitialized:
