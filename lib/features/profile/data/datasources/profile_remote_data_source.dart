@@ -1,17 +1,18 @@
-import 'package:appwrite/appwrite.dart';
-import 'package:appwrite/models.dart';
+import 'dart:io';
+
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:pfe_test/core/cache/cache_policy.dart';
-import 'package:pfe_test/core/constants/appwrite_constants.dart';
-import 'package:pfe_test/core/network/appwrite_database.dart';
-import 'package:pfe_test/core/network/appwrite_service.dart';
+import 'package:pfe_test/core/constants/backend_constants.dart';
+import 'package:pfe_test/core/network/firestore_database.dart';
+import 'package:pfe_test/core/network/row_query.dart';
 
 class ProfileRemoteDataSource {
-  ProfileRemoteDataSource(this._db, this._appwrite);
+  ProfileRemoteDataSource(this._db, this._storage);
 
-  final AppwriteDatabase _db;
-  final AppwriteService _appwrite;
+  final FirestoreDatabase _db;
+  final FirebaseStorage _storage;
 
-  Future<Row> getProfileRow(String userId) => _db.getRow(
+  Future<DbRow> getProfileRow(String userId) => _db.getRow(
       tableId: Tables.userProfiles, rowId: userId, cache: CachePolicy.fresh);
 
   Future<void> createProfileRow(
@@ -26,27 +27,26 @@ class ProfileRemoteDataSource {
   }
 
   /// Number of profiles with more than [experience] XP.
-  Future<int> countProfilesAbove(int experience) async {
-    final rows = await _db.getRows(
-      tableId: Tables.userProfiles,
-      queries: [
-        Query.greaterThan('experience', experience),
-        Query.limit(1),
-      ],
-      cache: CachePolicy.rank,
-    );
-    return rows.total;
-  }
+  Future<int> countProfilesAbove(int experience) => _db.countRows(
+        tableId: Tables.userProfiles,
+        query: RowQuery(greaterThan: {'experience': experience}),
+        cache: CachePolicy.rank,
+      );
 
-  Future<String> uploadAvatar(String filePath) async {
-    final file = await _appwrite.storage.createFile(
-      bucketId: AppwriteConstants.avatarsBucketId,
-      fileId: ID.unique(),
-      file: InputFile.fromPath(
-        path: filePath,
-        filename: filePath.split('/').last,
+  /// Uploads the user's avatar, replacing the previous one, and returns its
+  /// download URL.
+  Future<String> uploadAvatar(String userId, String filePath) async {
+    final extension = filePath.split('.').last.toLowerCase();
+    final ref = _storage.ref('avatars/$userId');
+    await ref.putFile(
+      File(filePath),
+      SettableMetadata(
+        contentType: switch (extension) {
+          'png' || 'webp' || 'gif' || 'heic' => 'image/$extension',
+          _ => 'image/jpeg',
+        },
       ),
     );
-    return file.$id;
+    return ref.getDownloadURL();
   }
 }

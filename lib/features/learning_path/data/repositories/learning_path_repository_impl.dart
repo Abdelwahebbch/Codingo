@@ -1,5 +1,5 @@
-import 'package:pfe_test/core/constants/appwrite_constants.dart';
-import 'package:pfe_test/core/error/appwrite_error_mapper.dart';
+import 'package:pfe_test/core/constants/backend_constants.dart';
+import 'package:pfe_test/core/error/firebase_error_mapper.dart';
 import 'package:pfe_test/features/learning_path/data/datasources/learning_path_remote_data_source.dart';
 import 'package:pfe_test/features/learning_path/data/models/learning_path_models.dart';
 import 'package:pfe_test/features/learning_path/domain/entities/learning_path.dart';
@@ -13,21 +13,19 @@ class LearningPathRepositoryImpl implements LearningPathRepository {
 
   @override
   Future<LearningPath> getLearningPath(String userId) =>
-      guardAppwrite(() => _remote.getLearningPath(userId));
+      guardFirebase(() => _remote.getLearningPath(userId));
 
   @override
   Future<void> requestGeneration({
-    required String userId,
     required String language,
     required Map<String, dynamic> goals,
   }) {
-    return _remote.requestGeneration(
-        userId: userId, language: language, goals: goals);
+    return _remote.requestGeneration(language: language, goals: goals);
   }
 
   @override
   Future<void> saveLearningPath(LearningPath path) {
-    return guardAppwrite(() async {
+    return guardFirebase(() async {
       await _remote.updateRow(Tables.learningPaths, path.id, {
         'totalConceptsCompleted': path.totalConceptsCompleted,
         'overallProgressPercentage': path.overallProgressPercentage,
@@ -49,7 +47,7 @@ class LearningPathRepositoryImpl implements LearningPathRepository {
 
   @override
   Future<void> saveMission(Mission mission) =>
-      guardAppwrite(() => _saveMission(mission));
+      guardFirebase(() => _saveMission(mission));
 
   Future<void> _saveMission(Mission mission) {
     return _remote.updateRow(Tables.learningPathMissions, mission.id, {
@@ -59,12 +57,6 @@ class LearningPathRepositoryImpl implements LearningPathRepository {
   }
 
   @override
-  Future<void> requestConceptMissions({
-    required String learningPathId,
-    required String userId,
-    required String concept,
-  }) {
-    return _remote.requestConceptMissions(
-        learningPathId: learningPathId, userId: userId, concept: concept);
-  }
+  Future<void> requestConceptMissions(String conceptId) =>
+      _remote.requestConceptMissions(conceptId);
 }

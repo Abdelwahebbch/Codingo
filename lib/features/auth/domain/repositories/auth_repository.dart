@@ -4,7 +4,7 @@ abstract interface class AuthRepository {
   /// The signed-in user, or `null` when there is no active session.
   Future<AppUser?> getCurrentUser();
 
-  /// Signs in with email and password. An already active session is reused.
+  /// Signs in with email and password.
   Future<void> signIn({required String email, required String password});
 
   /// Creates an account and signs in. Throws a `ConflictFailure` when the
@@ -15,6 +15,8 @@ abstract interface class AuthRepository {
     required String name,
   });
 
+  /// Signs in with a Google account picked on the device. Throws a
+  /// `CancelledFailure` when the user closes the account picker.
   Future<void> signInWithGoogle();
 
   Future<void> signOut();

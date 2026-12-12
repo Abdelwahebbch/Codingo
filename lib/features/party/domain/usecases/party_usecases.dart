@@ -59,9 +59,10 @@ class CreateParty implements UseCase<PartySession, CreatePartyParams> {
   const CreateParty(this._repository);
   final PartyRepository _repository;
 
-  /// Join code: 3 characters of the host id + 3 of the party id.
+  /// Join code: 3 characters of the host id + 3 of the party id, in lower
+  /// case like [JoinParty.normalizeCode] expects.
   static String joinCode(String hostId, String partyId) =>
-      hostId.substring(1, 4) + partyId.substring(17, 20);
+      (hostId.substring(1, 4) + partyId.substring(17, 20)).toLowerCase();
 
   @override
   Future<PartySession> call(CreatePartyParams p) async {
@@ -206,7 +207,7 @@ class JoinParty implements UseCase<JoinPartyResult, JoinPartyParams> {
   const JoinParty(this._repository);
   final PartyRepository _repository;
 
-  /// Codes are generated from lowercase ids; accept any case and spaces.
+  /// Codes are stored in lower case; accept any case and spaces.
   static String normalizeCode(String code) =>
       code.replaceAll(' ', '').toLowerCase();
 

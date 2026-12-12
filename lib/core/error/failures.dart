@@ -36,3 +36,8 @@ class NetworkFailure extends Failure {
 class ServerFailure extends Failure {
   const ServerFailure([super.message = 'Server error']);
 }
+
+/// The user dismissed the operation; there is nothing to report.
+class CancelledFailure extends Failure {
+  const CancelledFailure([super.message = 'Cancelled']);
+}

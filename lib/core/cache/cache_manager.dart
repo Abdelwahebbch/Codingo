@@ -9,7 +9,7 @@ import 'package:pfe_test/core/cache/cache_store.dart';
 ///
 /// Row keys look like `row|<table>|<id>` and list keys like
 /// `rows|<table>|<queries>`; a cached list is `{"total": n, "rows": [..]}`
-/// and a row is `{"$id": .., "data": {..}}`, as Appwrite's `toMap()` makes.
+/// and a row is `{"$id": .., "data": {..}}`, as `DbRow.toMap()` makes.
 class CacheManager {
   CacheManager(this._store, {DateTime Function()? clock})
       : _now = clock ?? DateTime.now;
