@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:pfe_test/core/services/update_manager.dart';
@@ -15,7 +14,7 @@ const String assetLogoC = 'assets/icon/logo_c.png';
 const String assetLogoChevrons = 'assets/icon/logo_chevrons.png';
 const String assetLogoBigChevron = 'assets/icon/logo_big_chevron.png';
 const String assetLogoPoint = 'assets/icon/logo_point.png';
-const String assetLogoText = 'assets/icon/logo_text.png';
+const String assetLogoWordmark = 'assets/icon/logo_wordmark.png';
 
 /// Hero tag shared with the logo on the login screen.
 const String appLogoHeroTag = 'app-logo';
@@ -25,6 +24,9 @@ const _slogan = 'LEARN • CODE • GROW';
 
 class AnimatedCodingoSplashScreen extends StatefulWidget {
   const AnimatedCodingoSplashScreen({super.key});
+
+  /// How long the logo animation takes. The session loads meanwhile.
+  static const introDuration = Duration(milliseconds: 1700);
 
   @override
   State<AnimatedCodingoSplashScreen> createState() =>
@@ -36,7 +38,7 @@ class _AnimatedCodingoSplashScreenState
   /// The one-shot intro, start to finish.
   late final AnimationController _intro = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 3200),
+    duration: AnimatedCodingoSplashScreen.introDuration,
   );
 
   /// Drives the background symbols and the loader; loops forever.
@@ -319,54 +321,41 @@ class _RippleRing extends StatelessWidget {
   }
 }
 
-/// The "codingo" wordmark, cropped from its padded image, rising into place.
+/// The "codingo" wordmark, rising into place.
 class _Wordmark extends StatelessWidget {
   const _Wordmark({required this.animation, required this.width});
 
   final Animation<double> animation;
+
+  /// Width of the letters.
   final double width;
 
-  // Visible area of logo_text.png (1024×1024): x 168–886, y 573–760.
-  static const _cropW = 718 / 1024;
-  static const _cropH = 187 / 1024;
-  static const _cropAlignment = Alignment(0.098, 0.369);
-
-  Widget _cropped(double imageWidth) => ClipRect(
-        child: Align(
-          alignment: _cropAlignment,
-          widthFactor: _cropW,
-          heightFactor: _cropH,
-          child: Image.asset(assetLogoText, width: imageWidth),
-        ),
-      );
+  // logo_wordmark.png has 90 px around its 718×187 letters, for a soft white
+  // glow that keeps the navy "co" readable on the dark backdrop. The glow is
+  // part of the picture because blurring it live is slow.
+  static const _margin = 90 / 718;
+  static const _letterRatio = 187 / 718;
 
   @override
   Widget build(BuildContext context) {
-    final imageWidth = width / _cropW;
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, child) => Opacity(
-        opacity: animation.value.clamp(0.0, 1.0),
-        child: Transform.translate(
-          offset: Offset(0, 24 * (1 - animation.value)),
-          child: child,
-        ),
-      ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // A blurred white copy of the letters behind them keeps the navy
-          // "co" readable on the dark backdrop.
-          ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-            child: ColorFiltered(
-              colorFilter: ColorFilter.mode(
-                  Colors.white.withValues(alpha: 0.45), BlendMode.srcIn),
-              child: _cropped(imageWidth),
-            ),
+    final margin = width * _margin;
+    return SizedBox(
+      width: width,
+      height: width * _letterRatio,
+      child: FadeTransition(
+        opacity: animation,
+        child: AnimatedBuilder(
+          animation: animation,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(0, 24 * (1 - animation.value)),
+            child: child,
           ),
-          _cropped(imageWidth),
-        ],
+          child: OverflowBox(
+            maxWidth: width + margin * 2,
+            maxHeight: double.infinity,
+            child: Image.asset(assetLogoWordmark, width: width + margin * 2),
+          ),
+        ),
       ),
     );
   }

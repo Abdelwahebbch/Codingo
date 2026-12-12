@@ -201,7 +201,7 @@ class _PartyQuizScreenState extends State<PartyQuizScreen> {
                 const SizedBox(height: 20),
                 Expanded(
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 450),
+                    duration: const Duration(milliseconds: 300),
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
                     transitionBuilder: (child, animation) {

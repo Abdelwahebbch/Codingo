@@ -9,7 +9,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
   final AuthRemoteDataSource _remote;
 
-  /// Wiped on sign-out.
+  /// Wiped on sign-out and account deletion.
   final CacheManager? _cache;
 
   @override
@@ -31,6 +31,16 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> signInWithGoogle() => guardFirebase(_remote.signInWithGoogle);
+
+  @override
+  Future<void> sendPasswordReset(String email) =>
+      guardFirebase(() => _remote.sendPasswordReset(email));
+
+  @override
+  Future<void> deleteAccount({String? password}) async {
+    await guardFirebase(() => _remote.deleteAccount(password: password));
+    await _cache?.clear();
+  }
 
   @override
   Future<void> signOut() async {

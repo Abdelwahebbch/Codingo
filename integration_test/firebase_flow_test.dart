@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
+import 'package:firebase_core/firebase_core.dart' show Firebase;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:pfe_test/core/cache/cache_manager.dart';
@@ -233,6 +234,45 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 1));
     }
     fail('The questions of the closed party were not removed');
+  });
+
+  testWidgets('forgotten password', (_) async {
+    await auth.sendPasswordReset(email('bob'));
+    await auth.sendPasswordReset('nobody-$run@example.com');
+
+    // The emulator lists the emails instead of sending them.
+    final project = Firebase.app().options.projectId;
+    final client = HttpClient();
+    final request = await client.getUrl(
+        Uri.parse('http://$_host:9099/emulator/v1/projects/$project/oobCodes'));
+    final body = await (await request.close()).transform(utf8.decoder).join();
+    client.close();
+    final codes = (jsonDecode(body)['oobCodes'] as List)
+        .where((c) => c['requestType'] == 'PASSWORD_RESET')
+        .where((c) => (c['email'] as String).contains('$run'))
+        .toList();
+    expect(codes.map((c) => c['email']), [email('bob')]);
+
+    await FirebaseAuth.instance.confirmPasswordReset(
+        code: codes.single['oobCode'], newPassword: 'changed-123');
+    await expectLater(signIn('bob'), throwsA(isA<UnauthorizedFailure>()));
+    await auth.signIn(email: email('bob'), password: 'changed-123');
+  });
+
+  testWidgets('account deletion', (_) async {
+    await signIn('ada');
+    await expectLater(auth.deleteAccount(password: 'wrong-123'),
+        throwsA(isA<UnauthorizedFailure>()));
+    expect(await auth.getCurrentUser(), isNotNull);
+
+    await auth.deleteAccount(password: 'secret-123');
+    expect(await auth.getCurrentUser(), isNull);
+    await expectLater(signIn('ada'), throwsA(isA<UnauthorizedFailure>()));
+
+    // The same address starts again from nothing.
+    await auth.signUp(email: email('ada'), password: 'secret-123', name: 'Ada');
+    expect((await auth.getCurrentUser())!.id, isNot(adaId));
+    expect((await loadSession()).isFirstLogin, isTrue);
   });
 
   testWidgets('signing out leaves nothing behind', (_) async {

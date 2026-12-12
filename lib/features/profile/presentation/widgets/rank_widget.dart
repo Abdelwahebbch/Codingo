@@ -60,6 +60,8 @@ class RankWidget extends StatelessWidget {
           image,
           height: height,
           width: width,
+          cacheHeight:
+              (height * MediaQuery.devicePixelRatioOf(context)).round(),
         ),
         if (showBar)
           Center(

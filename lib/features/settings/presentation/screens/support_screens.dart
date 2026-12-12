@@ -95,6 +95,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
       'Security',
       'We implement industry-standard security measures to protect your information.'
     ),
+    (
+      Icons.delete_outline_rounded,
+      'Deleting your data',
+      'You can permanently delete your account and its data at any time in Settings > Delete account.'
+    ),
   ];
 
   @override
@@ -212,7 +217,7 @@ class _FeedbackBoxState extends State<FeedbackBox> {
           ),
           const SizedBox(height: 20),
           FadeSlideIn(
-            delay: const Duration(milliseconds: 80),
+            delay: const Duration(milliseconds: 40),
             child: TextField(
               controller: _feedbackController,
               maxLines: 5,
@@ -225,7 +230,7 @@ class _FeedbackBoxState extends State<FeedbackBox> {
           ),
           const SizedBox(height: 14),
           FadeSlideIn(
-            delay: const Duration(milliseconds: 140),
+            delay: const Duration(milliseconds: 70),
             child: GradientButton(
               label: 'SEND FEEDBACK',
               icon: Icons.send_rounded,

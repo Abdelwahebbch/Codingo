@@ -1,6 +1,6 @@
 name: pfe_test
 description: A gamified AI tutor for software engineering.
-version: 3.1.0+21
+version: 3.1.1+21
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -14,8 +14,6 @@ dependencies:
   dropdown_button2: ^2.3.9
   flutter_local_notifications: ^20.1.0
   google_sign_in: ^7.2.0
-  sign_in_button: ^4.0.1
-  connectivity_plus: ^6.1.5 
   firebase_core: ^5.2.0
   firebase_auth: ^7.1.0
   cloud_firestore: ^7.2.0
@@ -55,5 +53,35 @@ flutter_launcher_icons:
 flutter:
   uses-material-design: true
   assets:
-    - assets/icon/
+    # Listed one by one: the launcher icon and the original wordmark in
+    # that folder are large and not used while the app runs.
+    - assets/icon/logo.png
+    - assets/icon/logo_c.png
+    - assets/icon/logo_chevrons.png
+    - assets/icon/logo_big_chevron.png
+    - assets/icon/logo_point.png
+    - assets/icon/logo_wordmark.png
+    - assets/icon/google_logo.png
+    - assets/icon/1.png
+    - assets/icon/2.png
+    - assets/icon/3.png
+    - assets/icon/4.png
+    - assets/icon/5.png
+    - assets/icon/6.png
+    - assets/icon/7.png
+    - assets/icon/8.png
+    - assets/icon/9.png
+    - assets/icon/10.png
+    - assets/icon/11.png
+    - assets/icon/12.png
+    - assets/icon/13.png
+    - assets/icon/14.png
+    - assets/icon/15.png
+    - assets/icon/16.png
+    - assets/icon/17.png
+    - assets/icon/18.png
+    - assets/icon/19.png
+    - assets/icon/20.png
+    - assets/icon/21.png
+    - assets/icon/22.png
  #   - assets/badges/

@@ -59,4 +59,5 @@ L'application utilise Firebase Auth (e-mail et connexion Google native Android),
 **Tests**
 - `flutter test` et `npm --prefix functions test`
 - Règles de sécurité : `firebase emulators:exec --only firestore,storage --project demo-rules "npm --prefix functions run test:rules"`
+- Suppression de compte : `firebase emulators:exec --only auth,firestore,storage --project demo-account "npm --prefix functions run test:account"`.
 - Bout en bout, avec les émulateurs Firebase : voir `integration_test/firebase_flow_test.dart`.

@@ -56,6 +56,30 @@ class SignInWithGoogle implements UseCase<void, NoParams> {
   Future<void> call(NoParams params) => _repository.signInWithGoogle();
 }
 
+class SendPasswordReset implements UseCase<void, String> {
+  const SendPasswordReset(this._repository);
+  final AuthRepository _repository;
+
+  @override
+  Future<void> call(String email) => _repository.sendPasswordReset(email);
+}
+
+class DeleteAccountParams {
+  const DeleteAccountParams({this.password});
+
+  /// Null when the account only signs in with Google.
+  final String? password;
+}
+
+class DeleteAccount implements UseCase<void, DeleteAccountParams> {
+  const DeleteAccount(this._repository);
+  final AuthRepository _repository;
+
+  @override
+  Future<void> call(DeleteAccountParams params) =>
+      _repository.deleteAccount(password: params.password);
+}
+
 class SignOut implements UseCase<void, NoParams> {
   const SignOut(this._repository);
   final AuthRepository _repository;

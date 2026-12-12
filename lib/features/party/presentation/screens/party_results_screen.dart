@@ -38,11 +38,11 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
     _provider = Provider.of<PartyProvider>(context, listen: false);
     isHost = _provider.isHost;
     _animationController = AnimationController(
-      duration: const Duration(milliseconds: 1600),
+      duration: const Duration(milliseconds: 900),
       vsync: this,
     );
     _confettiController = AnimationController(
-      duration: const Duration(milliseconds: 3200),
+      duration: const Duration(milliseconds: 2600),
       vsync: this,
     );
     _loadResults();
@@ -181,7 +181,7 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
                       for (var i = 3; i < _rankedMembers.length; i++)
                         FadeSlideIn.staggered(
                           index: i,
-                          step: const Duration(milliseconds: 120),
+                          step: const Duration(milliseconds: 60),
                           child: _RankRow(
                             position: i + 1,
                             member: _rankedMembers[i],
@@ -192,7 +192,7 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
                       const SizedBox(height: 12),
                     ],
                     FadeSlideIn(
-                      delay: const Duration(milliseconds: 900),
+                      delay: const Duration(milliseconds: 250),
                       child: AppCard(
                         padding: const EdgeInsets.symmetric(vertical: 18),
                         child: Row(
@@ -215,7 +215,7 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
                     ),
                     const SizedBox(height: 24),
                     FadeSlideIn(
-                      delay: const Duration(milliseconds: 1000),
+                      delay: const Duration(milliseconds: 300),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -563,7 +563,7 @@ class _Stat extends StatelessWidget {
           const SizedBox(height: 6),
           TweenAnimationBuilder<int>(
             tween: IntTween(begin: 0, end: value),
-            duration: const Duration(milliseconds: 1200),
+            duration: const Duration(milliseconds: 700),
             curve: Curves.easeOutCubic,
             builder: (context, v, _) => Text('$v',
                 style: context.theme.textTheme.headlineSmall

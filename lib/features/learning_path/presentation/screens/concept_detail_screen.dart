@@ -168,7 +168,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                           const SizedBox(height: 12),
                           TweenAnimationBuilder<double>(
                             tween: Tween(begin: 0, end: value),
-                            duration: const Duration(milliseconds: 900),
+                            duration: const Duration(milliseconds: 500),
                             curve: Curves.easeOutCubic,
                             builder: (context, v, _) => ClipRRect(
                               borderRadius: BorderRadius.circular(8),
@@ -194,7 +194,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
               ),
               const SizedBox(height: 24),
               FadeSlideIn(
-                delay: const Duration(milliseconds: 80),
+                delay: const Duration(milliseconds: 40),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

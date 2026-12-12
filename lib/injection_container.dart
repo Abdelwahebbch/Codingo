@@ -76,8 +76,8 @@ void _core() {
 
 void _dataSources() {
   sl
-    ..registerLazySingleton(() =>
-        AuthRemoteDataSource(FirebaseAuth.instance, GoogleSignIn.instance))
+    ..registerLazySingleton(() => AuthRemoteDataSource(
+        FirebaseAuth.instance, GoogleSignIn.instance, sl()))
     ..registerLazySingleton(
         () => ProfileRemoteDataSource(sl(), FirebaseStorage.instance))
     ..registerLazySingleton(() => MissionRemoteDataSource(sl(), sl()))
@@ -119,6 +119,8 @@ void _useCases() {
     ..registerLazySingleton(() => SignUp(sl()))
     ..registerLazySingleton(() => SignInWithGoogle(sl()))
     ..registerLazySingleton(() => SignOut(sl()))
+    ..registerLazySingleton(() => SendPasswordReset(sl()))
+    ..registerLazySingleton(() => DeleteAccount(sl()))
     // profile
     ..registerLazySingleton(() => LoadUserSession(sl(), sl(), sl(), sl()))
     ..registerLazySingleton(() => AddPoints(sl()))
@@ -175,6 +177,8 @@ void _providers() {
           signUp: sl(),
           signInWithGoogle: sl(),
           signOut: sl(),
+          sendPasswordReset: sl(),
+          deleteAccount: sl(),
         ))
     ..registerLazySingleton(() => ProgressProvider(
           authProvider: sl(),

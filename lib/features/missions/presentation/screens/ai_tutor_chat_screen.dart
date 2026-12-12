@@ -40,9 +40,6 @@ class _AITutorChatState extends State<AITutorChat> {
     _mission = progress.missionById(widget.mission.id) ?? widget.mission;
     _messages.addAll(_mission.conversation);
     _scrollToBottom();
-    _messageController.addListener(() {
-      setState(() {});
-    });
   }
 
   @override
@@ -59,8 +56,8 @@ class _AITutorChatState extends State<AITutorChat> {
 
   @override
   Widget build(BuildContext context) {
-    final points = context.watch<ProgressProvider>().progress.totalPoints;
-    final canSend = _messageController.text.trim().isNotEmpty && !isSending;
+    final points =
+        context.select<ProgressProvider, int>((p) => p.progress.totalPoints);
     return Column(
       children: [
         Padding(
@@ -125,7 +122,7 @@ class _AITutorChatState extends State<AITutorChat> {
               final isAI = msg.role == "bot";
               return FadeSlideIn(
                 key: ValueKey('$index-${msg.message.hashCode}'),
-                duration: const Duration(milliseconds: 300),
+                duration: const Duration(milliseconds: 220),
                 offset: Offset(isAI ? -16 : 16, 8),
                 child: _Bubble(
                   isAI: isAI,
@@ -199,40 +196,50 @@ class _AITutorChatState extends State<AITutorChat> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Pressable(
-                  enabled: canSend,
-                  onTap: _onSendPressed,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    height: 50,
-                    width: 50,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: canSend ? AppTheme.brandGradient : null,
-                      color:
-                          canSend ? null : context.colors.surfaceContainerHigh,
-                    ),
-                    child: isSending
-                        ? const Padding(
-                            padding: EdgeInsets.all(14),
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
-                          )
-                        : AnimatedRotation(
-                            turns: canSend ? 0 : -0.125,
-                            duration: const Duration(milliseconds: 250),
-                            child: Icon(Icons.send_rounded,
-                                color: canSend
-                                    ? Colors.white
-                                    : context.colors.onSurfaceVariant),
-                          ),
-                  ),
-                ),
+                _sendButton(),
               ],
             ),
           ),
         ),
       ],
+    );
+  }
+
+  /// Rebuilt on its own while typing.
+  Widget _sendButton() {
+    return ValueListenableBuilder(
+      valueListenable: _messageController,
+      builder: (context, value, _) {
+        final canSend = value.text.trim().isNotEmpty && !isSending;
+        return Pressable(
+          enabled: canSend,
+          onTap: _onSendPressed,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            height: 50,
+            width: 50,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: canSend ? AppTheme.brandGradient : null,
+              color: canSend ? null : context.colors.surfaceContainerHigh,
+            ),
+            child: isSending
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white),
+                  )
+                : AnimatedRotation(
+                    turns: canSend ? 0 : -0.125,
+                    duration: const Duration(milliseconds: 180),
+                    child: Icon(Icons.send_rounded,
+                        color: canSend
+                            ? Colors.white
+                            : context.colors.onSurfaceVariant),
+                  ),
+          ),
+        );
+      },
     );
   }
 
@@ -305,7 +312,7 @@ class _AITutorChatState extends State<AITutorChat> {
       if (widget.scrollController.hasClients) {
         widget.scrollController.animateTo(
           widget.scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
+          duration: const Duration(milliseconds: 200),
           curve: Curves.easeOut,
         );
       }

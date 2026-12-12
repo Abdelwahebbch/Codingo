@@ -38,6 +38,7 @@ Failure mapFirebaseException(FirebaseException e) {
     'unauthorized' ||
     'invalid-credential' ||
     'wrong-password' ||
+    'user-mismatch' ||
     'user-not-found' ||
     'user-disabled' =>
       UnauthorizedFailure(message),

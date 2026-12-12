@@ -100,14 +100,14 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                 ),
                 const SizedBox(height: 6),
                 FadeSlideIn(
-                  delay: const Duration(milliseconds: 60),
+                  delay: const Duration(milliseconds: 30),
                   child: Text('Pick the language you want to learn with',
                       style: textTheme.bodyMedium),
                 ),
                 if (recommendation != null) ...[
                   const SizedBox(height: 16),
                   FadeSlideIn(
-                    delay: const Duration(milliseconds: 120),
+                    delay: const Duration(milliseconds: 60),
                     child: AppCard(
                       padding: const EdgeInsets.all(14),
                       borderColor: AppTheme.accentColor.withValues(alpha: 0.5),

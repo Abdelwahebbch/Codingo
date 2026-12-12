@@ -28,6 +28,7 @@ class _LearningPathScreenState extends State<LearningPathScreen>
   late AnimationController _progressAnimationController;
   late Animation<double> _progressAnimation;
   late Listenable _allMissionsListenable;
+  late double _shownProgress = _path.overallProgressPercentage / 100;
 
   LearningPath get _path => widget.learningPath;
 
@@ -41,11 +42,11 @@ class _LearningPathScreenState extends State<LearningPathScreen>
     _tabController = TabController(length: 3, vsync: this);
     _progressAnimationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 800),
     );
     _progressAnimation = Tween<double>(
       begin: 0,
-      end: _path.overallProgressPercentage / 100,
+      end: _shownProgress,
     ).animate(CurvedAnimation(
       parent: _progressAnimationController,
       curve: Curves.easeOutCubic,
@@ -55,6 +56,8 @@ class _LearningPathScreenState extends State<LearningPathScreen>
 
   void _updateProgressAnimation() {
     final newValue = _path.overallProgressPercentage / 100;
+    if (newValue == _shownProgress) return;
+    _shownProgress = newValue;
     _progressAnimation = Tween<double>(
       begin: _progressAnimation.value,
       end: newValue,
@@ -199,7 +202,7 @@ class _LearningPathScreenState extends State<LearningPathScreen>
         ),
         const SizedBox(height: 18),
         FadeSlideIn(
-          delay: const Duration(milliseconds: 80),
+          delay: const Duration(milliseconds: 40),
           child: GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
@@ -229,12 +232,12 @@ class _LearningPathScreenState extends State<LearningPathScreen>
         if (_path.concepts.isNotEmpty) ...[
           const SizedBox(height: 24),
           FadeSlideIn(
-            delay: const Duration(milliseconds: 160),
+            delay: const Duration(milliseconds: 80),
             child: Text('Next step', style: textTheme.titleLarge),
           ),
           const SizedBox(height: 12),
           FadeSlideIn(
-            delay: const Duration(milliseconds: 200),
+            delay: const Duration(milliseconds: 100),
             child: _buildNextStepCard(),
           ),
         ],
@@ -253,7 +256,7 @@ class _LearningPathScreenState extends State<LearningPathScreen>
           ),
           TweenAnimationBuilder<int>(
             tween: IntTween(begin: 0, end: value),
-            duration: const Duration(milliseconds: 1000),
+            duration: const Duration(milliseconds: 600),
             builder: (context, v, _) => Text('$v',
                 style: const TextStyle(
                     color: Colors.white, fontWeight: FontWeight.w800)),
@@ -658,7 +661,7 @@ class _AnimatedBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: value.isNaN ? 0 : value.clamp(0.0, 1.0)),
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 500),
       curve: Curves.easeOutCubic,
       builder: (context, v, _) => ClipRRect(
         borderRadius: BorderRadius.circular(6),

@@ -75,8 +75,10 @@ class UpdateSkillRating implements UseCase<void, UpdateSkillRatingParams> {
     p.user
       ..rate = result.rate
       ..elo = result.elo;
-    await _goals.updateRate(p.userId, result.rate);
-    await _profile.updateElo(p.userId, result.elo);
+    await Future.wait([
+      _goals.updateRate(p.userId, result.rate),
+      _profile.updateElo(p.userId, result.elo),
+    ]);
   }
 }
 

@@ -214,7 +214,7 @@ class _PartyJoinScreenState extends State<PartyJoinScreen> {
             ),
             const SizedBox(height: 28),
             FadeSlideIn(
-              delay: const Duration(milliseconds: 100),
+              delay: const Duration(milliseconds: 50),
               child: SectionHeader(
                 'Public parties',
                 trailing: Pill(

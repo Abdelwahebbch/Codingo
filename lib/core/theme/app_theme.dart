@@ -93,7 +93,8 @@ class AppTheme {
       primaryColor: primaryColor,
       cardColor: surface,
       dividerColor: border,
-      splashFactory: InkSparkle.splashFactory,
+      // InkSparkle runs a shader on every tap; the ripple is much cheaper.
+      splashFactory: InkRipple.splashFactory,
       textTheme: text.copyWith(
         displaySmall: text.displaySmall
             ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -1),
@@ -291,9 +292,22 @@ extension AppThemeContext on BuildContext {
   bool get isDark => Theme.of(this).brightness == Brightness.dark;
 }
 
-/// Pages fade in while rising slightly; the page underneath recedes.
+/// Pages fade in quickly while rising slightly. The page underneath stays
+/// still, so it does not have to be redrawn.
 class FadeSlidePageTransitionsBuilder extends PageTransitionsBuilder {
   const FadeSlidePageTransitionsBuilder();
+
+  static final _fade =
+      CurveTween(curve: const Interval(0, 0.6, curve: Curves.easeOut));
+  static final _slide =
+      Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero)
+          .chain(CurveTween(curve: Curves.easeOutCubic));
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 220);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 180);
 
   @override
   Widget buildTransitions<T>(
@@ -303,26 +317,11 @@ class FadeSlidePageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final enter = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
-    final exit = CurvedAnimation(
-      parent: secondaryAnimation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
-    return ScaleTransition(
-      scale: Tween<double>(begin: 1, end: 0.94).animate(exit),
-      child: FadeTransition(
-        opacity: enter,
-        child: SlideTransition(
-          position:
-              Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero)
-                  .animate(enter),
-          child: child,
-        ),
+    return FadeTransition(
+      opacity: animation.drive(_fade),
+      child: SlideTransition(
+        position: animation.drive(_slide),
+        child: child,
       ),
     );
   }

@@ -17,25 +17,37 @@ Future<void> main() async {
   await initFirebase();
   initDependencies();
 
-  runApp(
-    MultiProvider(
+  runApp(const CodingoApp());
+
+  // After runApp so the consent form has an activity to show on, and after
+  // the splash animation because starting the ads SDK makes it stutter.
+  Future.delayed(
+      AnimatedCodingoSplashScreen.introDuration, sl<AdService>().initialize);
+}
+
+/// The app with its providers. Needs [initDependencies] first.
+class CodingoApp extends StatelessWidget {
+  const CodingoApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeManager()),
+        // Not lazy: the session loads while the splash animation plays,
+        // instead of after it.
         ChangeNotifierProvider<AuthProvider>(
-            create: (_) => sl<AuthProvider>()..init()),
+            lazy: false, create: (_) => sl<AuthProvider>()..init()),
         ChangeNotifierProvider<ProgressProvider>(
-            create: (_) => sl<ProgressProvider>()),
+            lazy: false, create: (_) => sl<ProgressProvider>()),
         ChangeNotifierProvider<PartyProvider>(
             create: (_) => sl<PartyProvider>()),
         ChangeNotifierProvider<FeedbackProvider>(
             create: (_) => sl<FeedbackProvider>()),
       ],
       child: const MyApp(),
-    ),
-  );
-
-  // After runApp so the consent form has an activity to show on.
-  sl<AdService>().initialize();
+    );
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -48,12 +60,12 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       scrollBehavior: const MaterialScrollBehavior()
           .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
-      title: 'AI Tutor: Software Engineering',
+      title: 'Codingo',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeManager.themeMode,
-      themeAnimationDuration: const Duration(milliseconds: 400),
+      themeAnimationDuration: const Duration(milliseconds: 200),
       themeAnimationCurve: Curves.easeInOutCubic,
       home: const AnimatedCodingoSplashScreen(),
     );

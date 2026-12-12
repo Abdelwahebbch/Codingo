@@ -5,14 +5,15 @@ import 'package:flutter/material.dart';
 /// Fades and slides [child] into place once, when first built.
 ///
 /// The delay is part of the animation itself (no timers), so it is safe in
-/// widget tests, and it is skipped when the OS asks for reduced motion.
+/// widget tests. It is skipped when the OS asks for reduced motion, and for
+/// list items built while scrolling: those must be readable right away.
 class FadeSlideIn extends StatefulWidget {
   const FadeSlideIn({
     super.key,
     required this.child,
     this.delay = Duration.zero,
-    this.duration = const Duration(milliseconds: 450),
-    this.offset = const Offset(0, 24),
+    this.duration = const Duration(milliseconds: 280),
+    this.offset = const Offset(0, 16),
     this.curve = Curves.easeOutCubic,
   });
 
@@ -21,9 +22,9 @@ class FadeSlideIn extends StatefulWidget {
     super.key,
     required int index,
     required this.child,
-    Duration step = const Duration(milliseconds: 60),
-    this.duration = const Duration(milliseconds: 450),
-    this.offset = const Offset(0, 24),
+    Duration step = const Duration(milliseconds: 30),
+    this.duration = const Duration(milliseconds: 280),
+    this.offset = const Offset(0, 16),
     this.curve = Curves.easeOutCubic,
   }) : delay = step * math.min(index, 8);
 
@@ -42,7 +43,7 @@ class FadeSlideIn extends StatefulWidget {
 class _FadeSlideInState extends State<FadeSlideIn>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final Animation<double> _progress;
+  late final CurvedAnimation _progress;
 
   @override
   void initState() {
@@ -62,34 +63,41 @@ class _FadeSlideInState extends State<FadeSlideIn>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_controller.isAnimating || _controller.isCompleted) return;
-    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+    if ((MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+        _isScrolling) {
       _controller.value = 1;
     } else {
       _controller.forward();
     }
   }
 
+  bool get _isScrolling =>
+      context
+          .findAncestorStateOfType<ScrollableState>()
+          ?.position
+          .isScrollingNotifier
+          .value ??
+      false;
+
   @override
   void dispose() {
+    _progress.dispose();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _progress,
-      child: widget.child,
-      builder: (context, child) {
-        final t = _progress.value;
-        return Opacity(
-          opacity: t.clamp(0.0, 1.0),
-          child: Transform.translate(
-            offset: widget.offset * (1 - t),
-            child: child,
-          ),
-        );
-      },
+    return FadeTransition(
+      opacity: _progress,
+      child: AnimatedBuilder(
+        animation: _progress,
+        child: widget.child,
+        builder: (context, child) => Transform.translate(
+          offset: widget.offset * (1 - _progress.value),
+          child: child,
+        ),
+      ),
     );
   }
 }

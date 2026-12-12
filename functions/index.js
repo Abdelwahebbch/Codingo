@@ -5,6 +5,7 @@ import { logger, setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { deleteUserAccount } from './src/account.js';
 import { geminiApiKey, generateJson } from './src/gemini.js';
 import { addMissions, learningPathSchema, toLearningPathRows } from './src/learning_path.js';
 import { countAiCall, runOnce, textArg } from './src/limits.js';
@@ -271,6 +272,26 @@ export const createConceptMissions = aiCall(learningPathOptions, async (userId, 
   batch.update(conceptDoc, { relatedMissions: FieldValue.arrayUnion(...ids) });
   await batch.commit();
   return { created: ids.length };
+});
+
+// ---------------------------------------------------------------- account
+
+/** How long ago the caller may have confirmed who they are. */
+const RECENT_SIGN_IN_SECONDS = 5 * 60;
+
+/** Permanently deletes the caller's account and data. */
+export const deleteAccount = onCall({ timeoutSeconds: 300 }, async ({ auth }) => {
+  if (!auth) throw new HttpsError('unauthenticated', 'Sign in first');
+  if (Date.now() / 1000 - auth.token.auth_time > RECENT_SIGN_IN_SECONDS) {
+    throw new HttpsError('failed-precondition', 'Sign in again to delete your account');
+  }
+  try {
+    await deleteUserAccount(auth.uid);
+  } catch (error) {
+    logger.error(`Deleting account ${auth.uid} failed`, error);
+    throw new HttpsError('internal', 'The account could not be deleted. Try again.');
+  }
+  return { deleted: true };
 });
 
 // ------------------------------------------------------------------ party

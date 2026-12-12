@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:pfe_test/core/error/failures.dart';
 import 'package:pfe_test/core/presentation/animations/pressable.dart';
@@ -55,14 +54,7 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                CachedNetworkImage(
-                  imageUrl:
-                      "https://developers.google.com/identity/images/g-logo.png",
-                  height: 22,
-                  fadeInDuration: Duration.zero,
-                  errorWidget: (_, __, ___) =>
-                      const Icon(Icons.g_mobiledata, size: 28),
-                ),
+                Image.asset('assets/icon/google_logo.png', height: 22),
                 const SizedBox(width: 12),
                 Flexible(
                   child: Text(

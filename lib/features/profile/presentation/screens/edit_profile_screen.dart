@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:dropdown_button2/dropdown_button2.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:pfe_test/features/onboarding/domain/entities/onboarding_question.dart';
@@ -48,7 +47,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String? language;
   List<OnboardingOption>? nextQuestionOptions;
   void _pickImage() async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      // Plenty for an avatar; a full-size photo is slow to upload and load.
+      maxWidth: 800,
+      maxHeight: 800,
+      imageQuality: 85,
+    );
     if (picked != null) {
       setState(() {
         pickedPath = picked.path;
@@ -169,7 +174,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       isPickedPath = true;
       isDataBasePickedPath = false;
     } else if (dataBasePickedPath.isNotEmpty) {
-      dataBaseImage = CachedNetworkImageProvider(dataBasePickedPath);
+      dataBaseImage = avatarImage(context, dataBasePickedPath, 54);
       icon = null;
       isDataBasePickedPath = true;
       isPickedPath = false;
@@ -271,7 +276,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
             const SizedBox(height: 12),
             FadeSlideIn(
-              delay: const Duration(milliseconds: 80),
+              delay: const Duration(milliseconds: 40),
               child: AppCard(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -292,7 +297,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             const SizedBox(height: 16),
             if (userGoalsValues.isNotEmpty)
               FadeSlideIn(
-                delay: const Duration(milliseconds: 160),
+                delay: const Duration(milliseconds: 80),
                 child: AppCard(
                   padding: const EdgeInsets.all(16),
                   child: Column(
