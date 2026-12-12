@@ -1,16 +1,21 @@
-import { missionSchema, toMissionFields } from './missions.js';
+import { toMissionFields } from './missions.js';
 
 const text = (description) => ({ type: 'string', description });
 
+const MAX_MILESTONES = 5;
+const MAX_CONCEPTS = 3;
+
+/**
+ * The path without its missions, which are generated concept by concept:
+ * Gemini refuses a schema that nests them, and length limits on nested lists.
+ */
 export const learningPathSchema = {
   type: 'object',
   properties: {
     level: { type: 'string', enum: ['Beginner', 'Intermediate', 'Advanced'] },
     milestones: {
       type: 'array',
-      minItems: 3,
-      maxItems: 5,
-      description: 'Steps of the path, in learning order',
+      description: `3 to ${MAX_MILESTONES} steps of the path, in learning order`,
       items: {
         type: 'object',
         properties: {
@@ -19,27 +24,24 @@ export const learningPathSchema = {
           icon: text('One emoji'),
           concepts: {
             type: 'array',
-            minItems: 2,
-            maxItems: 3,
-            description: 'Concepts of this milestone, in learning order',
+            description: `2 or ${MAX_CONCEPTS} concepts of this milestone, in learning order`,
             items: {
               type: 'object',
               properties: {
                 name: text('Unique name of the concept'),
                 description: text('Two or three sentences explaining the concept'),
                 category: text('For example Variables, Functions or OOP'),
-                difficulty: { type: 'integer', minimum: 1, maximum: 5 },
-                estimatedHours: { type: 'integer', minimum: 1, maximum: 20 },
+                difficulty: { type: 'integer', description: 'From 1 to 5' },
+                estimatedHours: { type: 'integer', description: 'From 1 to 20' },
                 icon: text('One emoji'),
                 prerequisites: {
                   type: 'array',
                   items: { type: 'string' },
                   description: 'Names of earlier concepts to learn first',
                 },
-                missions: { type: 'array', minItems: 3, maxItems: 3, items: missionSchema },
               },
               required: ['name', 'description', 'category', 'difficulty', 'estimatedHours',
-                'icon', 'prerequisites', 'missions'],
+                'icon', 'prerequisites'],
             },
           },
         },
@@ -49,6 +51,26 @@ export const learningPathSchema = {
   },
   required: ['level', 'milestones'],
 };
+
+const clamp = (n, max) => Math.min(max, Math.max(1, Math.round(n) || 1));
+
+/**
+ * Adds missions to every concept of a generated outline. [createMissions]
+ * gets a concept and returns generated missions; a concept it fails for is
+ * left without any, and the failure is passed to [onError].
+ */
+export async function addMissions(outline, createMissions, onError) {
+  const milestones = (outline.milestones ?? []).slice(0, MAX_MILESTONES)
+    .map((m) => ({ ...m, concepts: (m.concepts ?? []).slice(0, MAX_CONCEPTS) }));
+  await Promise.all(milestones.flatMap((m) => m.concepts).map(async (concept) => {
+    try {
+      concept.missions = await createMissions(concept);
+    } catch (error) {
+      onError(error);
+    }
+  }));
+  return { ...outline, milestones };
+}
 
 const number = (n) => String(n).padStart(2, '0');
 
@@ -82,8 +104,8 @@ export function toLearningPathRows(userId, language, generated) {
           name: c.name,
           description: c.description,
           category: c.category,
-          difficulty: c.difficulty,
-          estimatedHours: c.estimatedHours,
+          difficulty: clamp(c.difficulty, 5),
+          estimatedHours: clamp(c.estimatedHours, 20),
           icon: c.icon,
           // Only concepts that come earlier, so nothing is locked forever.
           prerequisites: (c.prerequisites ?? [])
