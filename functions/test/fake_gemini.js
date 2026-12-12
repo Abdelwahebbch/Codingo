@@ -24,7 +24,7 @@ function fill(schema, name) {
     case 'object':
       return Object.fromEntries(Object.entries(schema.properties).map(([k, v]) => [k, fill(v, k)]));
     case 'array':
-      return Array.from({ length: schema.minItems ?? 0 }, () => fill(schema.items, name));
+      return Array.from({ length: schema.minItems ?? (name === 'milestones' ? 3 : name === 'concepts' ? 2 : 0) }, () => fill(schema.items, name));
     case 'integer': return schema.minimum ?? 1;
     case 'boolean': return true;
     default: return schema.enum?.[0] ?? `${name} ${counter++}`;

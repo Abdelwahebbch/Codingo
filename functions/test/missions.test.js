@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { toLearningPathRows } from '../src/learning_path.js';
+import { addMissions, toLearningPathRows } from '../src/learning_path.js';
 import { toMissionFields } from '../src/missions.js';
 
 const base = {
@@ -33,6 +33,20 @@ test('drops missions the app would grade wrongly', () => {
   assert.equal(toMissionFields({ ...base, type: 'ordering', orderedItems: ['x', 'x'] }), null);
   assert.equal(toMissionFields({ ...base, type: 'debug' }), null);
   assert.equal(toMissionFields({ ...base, type: 'test', initialCode: 'f()' }), null);
+});
+
+test('adds missions per concept, tolerating failures', async () => {
+  const errors = [];
+  const path = await addMissions(
+    { level: 'Beginner', milestones: [{ concepts: ['A', 'B', 'C', 'D'].map((name) => ({ name })) }] },
+    async ({ name }) => {
+      if (name === 'B') throw new Error('no');
+      return [name];
+    },
+    (error) => errors.push(error.message),
+  );
+  assert.deepEqual(path.milestones[0].concepts.map((c) => c.missions), [['A'], undefined, ['C']]);
+  assert.deepEqual(errors, ['no']);
 });
 
 test('splits a learning path into linked rows in learning order', () => {

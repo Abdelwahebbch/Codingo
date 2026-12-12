@@ -6,7 +6,7 @@ import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { geminiApiKey, generateJson } from './src/gemini.js';
-import { learningPathSchema, toLearningPathRows } from './src/learning_path.js';
+import { addMissions, learningPathSchema, toLearningPathRows } from './src/learning_path.js';
 import { countAiCall, runOnce, textArg } from './src/limits.js';
 import { missionRules, missionSchema, toMissionFields } from './src/missions.js';
 
@@ -184,6 +184,27 @@ export const scheduledDailyMissions = onSchedule(
 
 const learningPathOptions = { timeoutSeconds: 300, memory: '512MiB' };
 
+/** Generates practice missions for one concept of a learning path. */
+async function generateConceptMissions(language, concept) {
+  const { missions } = await generateJson({
+    instructions: `${TEACHER}
+Create practice missions for one concept of a learning path, from easier to
+harder, using different mission types.
+${missionRules}`,
+    prompt: `Create 3 missions in ${data(language)}
+Concept: ${data(`${concept.name}. ${concept.description}`)}
+Difficulty from 1 to 5: ${concept.difficulty}`,
+    schema: {
+      type: 'object',
+      properties: {
+        missions: { type: 'array', minItems: 3, maxItems: 3, items: missionSchema },
+      },
+      required: ['missions'],
+    },
+  });
+  return missions;
+}
+
 export const createLearningPath = aiCall(learningPathOptions, async (userId, args) => {
   const language = textArg(args.language, 'language', 50);
   const goals = textArg(args.goals, 'goals', 4000);
@@ -192,16 +213,20 @@ export const createLearningPath = aiCall(learningPathOptions, async (userId, arg
     const pathDoc = db.doc(`learning_paths/${userId}`);
     if ((await pathDoc.get()).exists) return false;
 
-    const generated = await generateJson({
+    const outline = await generateJson({
       instructions: `${TEACHER}
 Design a learning path for one learner from their answers to a questionnaire.
-It must lead from their current level to their goal, and fit the time they have.
-${missionRules}`,
+It must lead from their current level to their goal, and fit the time they have.`,
       prompt: `Programming language: ${data(language)}
 Learner's answers: ${data(goals)}`,
       schema: learningPathSchema,
     });
-    const rows = toLearningPathRows(userId, language, generated);
+    const path = await addMissions(
+      outline,
+      (concept) => generateConceptMissions(language, concept),
+      (error) => logger.warn('No missions for a concept', error),
+    );
+    const rows = toLearningPathRows(userId, language, path);
     if (!rows) throw new Error('No usable learning path was generated');
 
     // One batch, so the app never sees half a path.
@@ -231,21 +256,7 @@ export const createConceptMissions = aiCall(learningPathOptions, async (userId, 
     throw new HttpsError('not-found', 'No such concept');
   }
 
-  const { missions } = await generateJson({
-    instructions: `${TEACHER}
-Create extra practice missions for one concept of a learning path.
-${missionRules}`,
-    prompt: `Create 3 missions in ${path.get('language')}.
-Concept: ${concept.get('name')}. ${concept.get('description')}
-Difficulty from 1 to 5: ${concept.get('difficulty')}`,
-    schema: {
-      type: 'object',
-      properties: {
-        missions: { type: 'array', minItems: 3, maxItems: 3, items: missionSchema },
-      },
-      required: ['missions'],
-    },
-  });
+  const missions = await generateConceptMissions(path.get('language'), concept.data());
   const rows = missions.map(toMissionFields).filter(Boolean);
   if (rows.length === 0) throw new Error('No usable mission was generated');
 
