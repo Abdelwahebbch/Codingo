@@ -1,0 +1,99 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isUser(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+    function keeps(field) {
+      return request.resource.data[field] == resource.data[field];
+    }
+
+    // Readable by all players: the rank counts the profiles with more XP.
+    // Profiles must not contain private data such as emails.
+    match /user_profiles/{userId} {
+      allow read: if signedIn();
+      allow create, update: if isUser(userId);
+    }
+
+    match /user_goals/{userId} {
+      allow read, create, update: if isUser(userId);
+    }
+
+    match /user_devices/{token} {
+      allow get: if signedIn() && (resource == null || isUser(resource.data.userId));
+      allow create: if isUser(request.resource.data.userId);
+    }
+
+    match /mission_templates/{id} {
+      allow read: if signedIn();
+    }
+
+    match /missions/{id} {
+      allow read: if isUser(resource.data.user_id);
+      allow create: if isUser(request.resource.data.user_id);
+      allow update: if isUser(resource.data.user_id) && keeps('user_id');
+    }
+
+    // Learning paths are created by Cloud Functions. A path has its owner's id.
+    match /learning_paths/{userId} {
+      allow read, update: if isUser(userId);
+    }
+    match /learning_path_concepts/{id} {
+      allow read: if isUser(resource.data.learningPathId);
+      allow update: if isUser(resource.data.learningPathId) && keeps('learningPathId');
+    }
+    match /learning_path_milestones/{id} {
+      allow read: if isUser(resource.data.learningPathId);
+      allow update: if isUser(resource.data.learningPathId) && keeps('learningPathId');
+    }
+    match /learning_path_missions/{id} {
+      allow read: if isUser(resource.data.learningPathId);
+      allow update: if isUser(resource.data.learningPathId) && keeps('learningPathId');
+    }
+
+    function partyPath(partyId) {
+      return /databases/$(database)/documents/party/$(partyId);
+    }
+
+    match /party/{partyId} {
+      allow read: if signedIn();
+      allow create: if isUser(request.resource.data.hostId);
+      allow update: if isUser(resource.data.hostId) && keeps('hostId');
+      allow delete: if isUser(resource.data.hostId);
+    }
+
+    // A player is in at most one party, so the row id is the player's id.
+    match /party_member/{userId} {
+      allow read: if signedIn();
+      allow create: if isUser(userId) && request.resource.data.userId == userId;
+      allow update: if isUser(userId) && keeps('userId') && keeps('partyId');
+      // The host can kick players. Closing a party deletes the party before
+      // its members, who may then be removed by anyone.
+      allow delete: if signedIn() && (
+        isUser(userId)
+        || resource == null
+        || !exists(partyPath(resource.data.partyId))
+        || isUser(get(partyPath(resource.data.partyId)).data.hostId)
+      );
+    }
+
+    match /quizzes/{id} {
+      allow read: if signedIn();
+    }
+
+    match /party_history/{id} {
+      allow create: if isUser(request.resource.data.hoster_id);
+      allow read: if signedIn() && request.auth.uid in resource.data.membersId;
+    }
+
+    match /feedbacks/{id} {
+      allow create: if isUser(request.resource.data.userid);
+    }
+
+    // ai_usage and generation_locks are only used by Cloud Functions.
+  }
+}

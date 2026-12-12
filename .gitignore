@@ -56,3 +56,6 @@ android/app/build.gradle.kts
 
 # Local secrets / IDs (see .env.example)
 .env
+
+# Kotlin compiler sessions
+/android/.kotlin/

@@ -1,23 +1,19 @@
 import 'dart:convert';
 
-import 'package:pfe_test/core/network/appwrite_database.dart';
+import 'package:pfe_test/core/network/firestore_database.dart';
 import 'package:pfe_test/features/party/domain/entities/entity_change.dart';
 import 'package:pfe_test/features/party/domain/entities/party.dart';
 import 'package:pfe_test/features/party/domain/entities/party_quiz_question.dart';
 
 abstract final class PartyModel {
-  static Party fromMap(
-    Map<String, dynamic> data, {
-    required String id,
-    List<PartyMember>? members,
-  }) {
+  static Party fromRow(DbRow row) {
+    final data = row.data;
     return Party(
-      partyId: id,
+      partyId: row.id,
       partyCode: data['partyCode'],
       partyName: data['partyName'],
       hostId: data['hostId'],
       hostName: data['hostName'],
-      members: members,
       maxMembers: data['maxMembers'] ?? 4,
       difficulty: data['difficulty'] ?? 'Normal',
       gameMode: data['gameMode'] ?? 'Classic',
@@ -106,5 +102,4 @@ ChangeType changeTypeOf(RealtimeChangeType type) => switch (type) {
       RealtimeChangeType.create => ChangeType.create,
       RealtimeChangeType.update => ChangeType.update,
       RealtimeChangeType.delete => ChangeType.delete,
-      RealtimeChangeType.unknown => ChangeType.unknown,
     };

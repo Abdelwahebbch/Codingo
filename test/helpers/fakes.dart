@@ -89,7 +89,8 @@ class FakeProfileRepository implements ProfileRepository {
           {required String imageId, required String bio}) async =>
       writes['imageId'] = imageId;
   @override
-  Future<String> uploadAvatar(String filePath) async => 'file-id';
+  Future<String> uploadAvatar(String userId, String filePath) async =>
+      'file-id';
 }
 
 class FakeMissionRepository implements MissionRepository {
@@ -157,8 +158,7 @@ class FakeLearningPathRepository implements LearningPathRepository {
 
   @override
   Future<void> requestGeneration(
-          {required String userId,
-          required String language,
+          {required String language,
           required Map<String, dynamic> goals}) async =>
       generationRequests++;
   @override
@@ -166,8 +166,5 @@ class FakeLearningPathRepository implements LearningPathRepository {
   @override
   Future<void> saveMission(Mission mission) async {}
   @override
-  Future<void> requestConceptMissions(
-      {required String learningPathId,
-      required String userId,
-      required String concept}) async {}
+  Future<void> requestConceptMissions(String conceptId) async {}
 }

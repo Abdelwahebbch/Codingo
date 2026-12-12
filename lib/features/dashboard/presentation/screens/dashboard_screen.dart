@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:pfe_test/core/ads/app_banner_ad.dart';
-import 'package:pfe_test/core/constants/appwrite_constants.dart';
 import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
 import 'package:pfe_test/core/presentation/animations/pressable.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
@@ -174,9 +173,8 @@ class DashboardHome extends StatelessWidget {
                         child: Hero(
                           tag: userAvatarHeroTag,
                           child: GradientAvatar(
-                            imageUrl: user.imageId.isEmpty
-                                ? null
-                                : AppwriteConstants.avatarUrl(user.imageId),
+                            imageUrl:
+                                user.imageId.isEmpty ? null : user.imageId,
                             radius: 24,
                           ),
                         ),

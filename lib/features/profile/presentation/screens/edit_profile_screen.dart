@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:pfe_test/core/constants/appwrite_constants.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:pfe_test/features/onboarding/domain/entities/onboarding_question.dart';
 import 'package:pfe_test/features/onboarding/domain/usecases/onboarding_usecases.dart';
@@ -170,8 +169,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       isPickedPath = true;
       isDataBasePickedPath = false;
     } else if (dataBasePickedPath.isNotEmpty) {
-      dataBaseImage = CachedNetworkImageProvider(
-          AppwriteConstants.avatarUrl(dataBasePickedPath));
+      dataBaseImage = CachedNetworkImageProvider(dataBasePickedPath);
       icon = null;
       isDataBasePickedPath = true;
       isPickedPath = false;

@@ -34,6 +34,6 @@ abstract interface class ProfileRepository {
   Future<void> updateAvatarAndBio(String userId,
       {required String imageId, required String bio});
 
-  /// Uploads an image file and returns its storage id.
-  Future<String> uploadAvatar(String filePath);
+  /// Uploads the user's avatar image and returns its URL.
+  Future<String> uploadAvatar(String userId, String filePath);
 }

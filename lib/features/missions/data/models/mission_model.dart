@@ -1,12 +1,12 @@
 import 'dart:convert';
 
-import 'package:appwrite/models.dart';
+import 'package:pfe_test/core/network/firestore_database.dart';
 import 'package:pfe_test/features/missions/domain/entities/chat_message.dart';
 import 'package:pfe_test/features/missions/domain/entities/mission.dart';
 
 /// Maps mission rows to [Mission] entities.
 abstract final class MissionModel {
-  static Mission fromRow(Row row) => fromMap(row.data, id: row.$id);
+  static Mission fromRow(DbRow row) => fromMap(row.data, id: row.id);
 
   /// Each mission type keeps only the fields it uses: for example code
   /// missions never load the stored `solution` (that column holds the

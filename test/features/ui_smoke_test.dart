@@ -20,6 +20,7 @@ import '../helpers/ui_harness.dart';
 import 'party/party_provider_test.dart' show providerFor, hostUser;
 
 void main() {
+  setUpAll(registerLocalUseCases);
   late PartyProvider party;
   late FakePartyRepository repo;
 
