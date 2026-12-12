@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:pfe_test/core/constants/appwrite_constants.dart';
+import 'package:pfe_test/core/ads/app_banner_ad.dart';
 import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
 import 'package:pfe_test/core/presentation/animations/pressable.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
@@ -67,33 +67,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: screens[_currentIndex],
         ),
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: context.colors.outlineVariant)),
-        ),
-        child: NavigationBar(
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (value) =>
-              setState(() => _currentIndex = value),
-          destinations: const [
-            NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home_rounded),
-                label: 'Home'),
-            NavigationDestination(
-                icon: Icon(Icons.sports_esports_outlined),
-                selectedIcon: Icon(Icons.sports_esports),
-                label: 'Party'),
-            NavigationDestination(
-                icon: Icon(Icons.emoji_events_outlined),
-                selectedIcon: Icon(Icons.emoji_events),
-                label: 'Badges'),
-            NavigationDestination(
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings),
-                label: 'Settings'),
-          ],
-        ),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const AppBannerAd(),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border:
+                  Border(top: BorderSide(color: context.colors.outlineVariant)),
+            ),
+            child: NavigationBar(
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (value) =>
+                  setState(() => _currentIndex = value),
+              destinations: const [
+                NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home_rounded),
+                    label: 'Home'),
+                NavigationDestination(
+                    icon: Icon(Icons.sports_esports_outlined),
+                    selectedIcon: Icon(Icons.sports_esports),
+                    label: 'Party'),
+                NavigationDestination(
+                    icon: Icon(Icons.emoji_events_outlined),
+                    selectedIcon: Icon(Icons.emoji_events),
+                    label: 'Badges'),
+                NavigationDestination(
+                    icon: Icon(Icons.settings_outlined),
+                    selectedIcon: Icon(Icons.settings),
+                    label: 'Settings'),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -166,9 +173,8 @@ class DashboardHome extends StatelessWidget {
                         child: Hero(
                           tag: userAvatarHeroTag,
                           child: GradientAvatar(
-                            imageUrl: user.imageId.isEmpty
-                                ? null
-                                : AppwriteConstants.avatarUrl(user.imageId),
+                            imageUrl:
+                                user.imageId.isEmpty ? null : user.imageId,
                             radius: 24,
                           ),
                         ),

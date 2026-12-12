@@ -1,12 +1,12 @@
 import 'dart:convert';
 
-import 'package:appwrite/models.dart';
+import 'package:pfe_test/core/network/firestore_database.dart';
 import 'package:pfe_test/features/profile/domain/entities/user_progress.dart';
 
 /// Maps `user_profiles` rows to [UserProgress].
 abstract final class UserProgressModel {
   static UserProgress fromRow(
-    Row row, {
+    DbRow row, {
     required String username,
     required String email,
   }) {

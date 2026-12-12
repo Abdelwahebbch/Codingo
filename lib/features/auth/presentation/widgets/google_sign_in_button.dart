@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:pfe_test/core/error/failures.dart';
 import 'package:pfe_test/core/presentation/animations/pressable.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
 import 'package:pfe_test/features/auth/presentation/utils/post_sign_in_navigation.dart';
@@ -17,6 +18,8 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
     final authService = Provider.of<AuthProvider>(context, listen: false);
     try {
       await authService.signInWithGoogle();
+    } on CancelledFailure {
+      return;
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

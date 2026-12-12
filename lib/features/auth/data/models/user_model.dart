@@ -1,4 +1,4 @@
-import 'package:appwrite/models.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:pfe_test/features/auth/domain/entities/app_user.dart';
 
 class UserModel extends AppUser {
@@ -8,7 +8,11 @@ class UserModel extends AppUser {
     required super.name,
   });
 
-  factory UserModel.fromAppwriteUser(User user) {
-    return UserModel(id: user.$id, email: user.email, name: user.name);
+  factory UserModel.fromFirebaseUser(User user) {
+    return UserModel(
+      id: user.uid,
+      email: user.email ?? '',
+      name: user.displayName ?? '',
+    );
   }
 }

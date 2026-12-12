@@ -53,3 +53,9 @@ android/app/build.gradle.kts
 /pubspec.lock
 
 /store_assets
+
+# Local secrets / IDs (see .env.example)
+.env
+
+# Kotlin compiler sessions
+/android/.kotlin/

@@ -139,7 +139,7 @@ class UpdateProfile implements UseCase<void, UpdateProfileParams> {
   @override
   Future<void> call(UpdateProfileParams p) async {
     if (p.imagePath.isNotEmpty) {
-      final imageId = await _profile.uploadAvatar(p.imagePath);
+      final imageId = await _profile.uploadAvatar(p.userId, p.imagePath);
       await _profile.updateAvatarAndBio(p.userId, imageId: imageId, bio: p.bio);
       p.user.imageId = imageId;
     } else {

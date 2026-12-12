@@ -22,12 +22,7 @@ class TutorRepositoryImpl implements TutorRepository {
     required UserProgress user,
     required Mission mission,
     required Object? answer,
-  }) async {
-    final verdict =
-        await _remote.checkAnswer(user: user, mission: mission, answer: answer);
-    return verdict[0] as bool;
+  }) {
+    return _remote.checkAnswer(user: user, mission: mission, answer: answer);
   }
-
-  @override
-  Future<void> requestCustomMissions() => _remote.requestCustomMissions();
 }

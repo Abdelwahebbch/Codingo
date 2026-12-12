@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:pfe_test/core/error/appwrite_error_mapper.dart';
+import 'package:pfe_test/core/error/firebase_error_mapper.dart';
 import 'package:pfe_test/features/onboarding/data/datasources/goals_remote_data_source.dart';
 import 'package:pfe_test/features/onboarding/domain/entities/user_goals.dart';
 import 'package:pfe_test/features/onboarding/domain/repositories/goals_repository.dart';
@@ -12,7 +12,7 @@ class GoalsRepositoryImpl implements GoalsRepository {
 
   @override
   Future<UserGoals> getGoals(String userId) =>
-      guardAppwrite(() => _remote.getGoals(userId));
+      guardFirebase(() => _remote.getGoals(userId));
 
   @override
   Future<void> createGoals({
@@ -22,7 +22,7 @@ class GoalsRepositoryImpl implements GoalsRepository {
     DateTime? startDate,
     DateTime? endDate,
   }) {
-    return guardAppwrite(() => _remote.createGoals(
+    return guardFirebase(() => _remote.createGoals(
           userId: userId,
           username: username,
           answers: answers,
@@ -33,18 +33,18 @@ class GoalsRepositoryImpl implements GoalsRepository {
 
   @override
   Future<void> updateAnswers(String userId, Map<String, String> answers) =>
-      guardAppwrite(
+      guardFirebase(
           () => _remote.update(userId, {'prompt': jsonEncode(answers)}));
 
   @override
   Future<void> updateEducationPeriod(
           String userId, DateTime? startDate, DateTime? endDate) =>
-      guardAppwrite(() => _remote.update(userId, {
+      guardFirebase(() => _remote.update(userId, {
             'startDate': startDate?.toString(),
             'endDate': endDate?.toString(),
           }));
 
   @override
   Future<void> updateRate(String userId, double rate) =>
-      guardAppwrite(() => _remote.update(userId, {'rate': rate}));
+      guardFirebase(() => _remote.update(userId, {'rate': rate}));
 }

@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:pfe_test/core/error/appwrite_error_mapper.dart';
+import 'package:pfe_test/core/error/firebase_error_mapper.dart';
 import 'package:pfe_test/features/profile/data/datasources/profile_remote_data_source.dart';
 import 'package:pfe_test/features/profile/data/models/user_progress_model.dart';
 import 'package:pfe_test/features/profile/domain/entities/user_progress.dart';
@@ -12,7 +12,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
   final ProfileRemoteDataSource _remote;
 
   Future<void> _update(String userId, Map<String, dynamic> data) =>
-      guardAppwrite(() => _remote.update(userId, data));
+      guardFirebase(() => _remote.update(userId, data));
 
   @override
   Future<UserProgress> getProfile({
@@ -20,7 +20,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     required String username,
     required String email,
   }) {
-    return guardAppwrite(() async {
+    return guardFirebase(() async {
       final row = await _remote.getProfileRow(userId);
       return UserProgressModel.fromRow(row, username: username, email: email);
     });
@@ -31,13 +31,13 @@ class ProfileRepositoryImpl implements ProfileRepository {
     required String userId,
     required String username,
   }) {
-    return guardAppwrite(() => _remote.createProfileRow(
+    return guardFirebase(() => _remote.createProfileRow(
         userId, UserProgressModel.initialRow(username)));
   }
 
   @override
   Future<int> getRank(int experience) {
-    return guardAppwrite(
+    return guardFirebase(
         () async => await _remote.countProfilesAbove(experience) + 1);
   }
 
@@ -91,6 +91,6 @@ class ProfileRepositoryImpl implements ProfileRepository {
       _update(userId, {'imageId': imageId, 'bio': bio});
 
   @override
-  Future<String> uploadAvatar(String filePath) =>
-      guardAppwrite(() => _remote.uploadAvatar(filePath));
+  Future<String> uploadAvatar(String userId, String filePath) =>
+      guardFirebase(() => _remote.uploadAvatar(userId, filePath));
 }

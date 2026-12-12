@@ -1,7 +1,7 @@
-import 'package:appwrite/appwrite.dart';
-import 'package:pfe_test/core/constants/appwrite_constants.dart';
-import 'package:pfe_test/core/network/appwrite_database.dart';
+import 'package:pfe_test/core/constants/backend_constants.dart';
 import 'package:pfe_test/core/network/cloud_functions_client.dart';
+import 'package:pfe_test/core/network/firestore_database.dart';
+import 'package:pfe_test/core/network/row_query.dart';
 import 'package:pfe_test/features/party/data/models/party_models.dart';
 import 'package:pfe_test/features/party/domain/entities/entity_change.dart';
 import 'package:pfe_test/features/party/domain/entities/party.dart';
@@ -10,20 +10,19 @@ import 'package:pfe_test/features/party/domain/entities/party_quiz_question.dart
 class PartyRemoteDataSource {
   PartyRemoteDataSource(this._db, this._functions);
 
-  final AppwriteDatabase _db;
+  final FirestoreDatabase _db;
   final CloudFunctionsClient _functions;
 
-  List<String> _publicPartyQueries(String excludeHostId) => [
-        Query.equal('isPublic', true),
-        Query.notEqual('hostId', excludeHostId),
-      ];
+  static const _publicParties = RowQuery(equal: {'isPublic': true});
+
+  String newPartyId() => _db.newId();
 
   Future<String?> findHostedPartyId(String hostId) async {
-    final result = await _db.getRows(
+    final rows = await _db.getRows(
       tableId: Tables.party,
-      queries: [Query.equal('hostId', hostId)],
+      query: RowQuery(equal: {'hostId': hostId}),
     );
-    return result.rows.isEmpty ? null : result.rows.first.$id;
+    return rows.isEmpty ? null : rows.first.id;
   }
 
   Future<void> createParty(Party party) async {
@@ -36,25 +35,23 @@ class PartyRemoteDataSource {
 
   Future<Party> getParty(String partyId) async {
     final row = await _db.getRow(tableId: Tables.party, rowId: partyId);
-    return PartyModel.fromMap(row.data, id: row.$id);
+    return PartyModel.fromRow(row);
   }
 
   Future<Party?> findPartyByCode(String code) async {
-    final result = await _db.getRows(
+    final rows = await _db.getRows(
       tableId: Tables.party,
-      queries: [Query.equal('partyCode', code)],
+      query: RowQuery(equal: {'partyCode': code}),
     );
-    if (result.rows.isEmpty) return null;
-    final row = result.rows.first;
-    return PartyModel.fromMap(row.data, id: row.$id);
+    return rows.isEmpty ? null : PartyModel.fromRow(rows.first);
   }
 
   Future<List<PartyMember>> getMembers(String partyId) async {
-    final result = await _db.getRows(
+    final rows = await _db.getRows(
       tableId: Tables.partyMember,
-      queries: [Query.equal('partyId', partyId)],
+      query: RowQuery(equal: {'partyId': partyId}),
     );
-    return result.rows.map((r) => PartyMemberModel.fromMap(r.data)).toList();
+    return rows.map((r) => PartyMemberModel.fromMap(r.data)).toList();
   }
 
   Future<PartyMember> getMember(String userId) async {
@@ -87,23 +84,18 @@ class PartyRemoteDataSource {
   }
 
   Future<List<PartyQuizQuestion>> getQuizzes(String partyId) async {
-    final result = await _db.getRows(
+    final rows = await _db.getRows(
       tableId: Tables.quizzes,
-      queries: [
-        Query.equal('partyId', partyId),
-        Query.orderDesc('\$createdAt'),
-      ],
+      query: RowQuery(equal: {'partyId': partyId}),
     );
-    return result.rows
-        .map((r) => PartyQuizQuestionModel.fromMap(r.data))
-        .toList();
+    return rows.map((r) => PartyQuizQuestionModel.fromMap(r.data)).toList();
   }
 
   Future<void> requestQuizzes(Party party, String difficulty) async {
-    await _functions.post(CloudFunctionUrls.partyQuizzes, {
+    await _functions.call(CloudFunctions.createPartyQuizzes, {
+      'partyId': party.partyId,
       'difficulty': difficulty,
-      'party_id': party.partyId,
-      'nb_rounds': party.totalRounds,
+      'rounds': party.totalRounds,
     });
   }
 
@@ -123,22 +115,19 @@ class PartyRemoteDataSource {
   }
 
   Future<List<Party>> getPublicParties(String excludeHostId) async {
-    final result = await _db.getRows(
-      tableId: Tables.party,
-      queries: _publicPartyQueries(excludeHostId),
-    );
-    return result.rows
-        .map((r) => PartyModel.fromMap(r.data, id: r.$id))
+    final rows =
+        await _db.getRows(tableId: Tables.party, query: _publicParties);
+    return rows
+        .map(PartyModel.fromRow)
+        .where((p) => p.hostId != excludeHostId)
         .toList();
   }
 
   Stream<EntityChange<Party>> watchPublicParties(String excludeHostId) {
     return _db
-        .watchRows(
-          tableId: Tables.party,
-          queries: _publicPartyQueries(excludeHostId),
-        )
-        .map(_toPartyChange);
+        .watchRows(tableId: Tables.party, query: _publicParties)
+        .map(_toPartyChange)
+        .where((change) => change.entity.hostId != excludeHostId);
   }
 
   Stream<EntityChange<Party>> watchParty(String partyId) {
@@ -148,14 +137,15 @@ class PartyRemoteDataSource {
   }
 
   Stream<EntityChange<PartyMember>> watchMembers(String partyId) {
-    return _db.watchRows(
-      tableId: Tables.partyMember,
-      queries: [Query.equal('partyId', partyId)],
-    ).map((e) => EntityChange(
-        changeTypeOf(e.type), PartyMemberModel.fromMap(e.payload)));
+    return _db
+        .watchRows(
+          tableId: Tables.partyMember,
+          query: RowQuery(equal: {'partyId': partyId}),
+        )
+        .map((e) => EntityChange(
+            changeTypeOf(e.type), PartyMemberModel.fromMap(e.row.data)));
   }
 
-  static EntityChange<Party> _toPartyChange(RealtimeRowEvent e) => EntityChange(
-      changeTypeOf(e.type),
-      PartyModel.fromMap(e.payload, id: e.payload[r'$id']));
+  static EntityChange<Party> _toPartyChange(RealtimeRowEvent e) =>
+      EntityChange(changeTypeOf(e.type), PartyModel.fromRow(e.row));
 }

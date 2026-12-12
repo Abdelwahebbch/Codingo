@@ -1,6 +1,8 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:pfe_test/core/ads/ad_service.dart';
+import 'package:pfe_test/core/network/firebase_setup.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
 import 'package:pfe_test/features/party/presentation/providers/party_provider.dart';
@@ -10,8 +12,9 @@ import 'package:pfe_test/features/splash/presentation/screens/splash_screen.dart
 import 'package:pfe_test/injection_container.dart';
 import 'package:provider/provider.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initFirebase();
   initDependencies();
 
   runApp(
@@ -30,6 +33,9 @@ void main() {
       child: const MyApp(),
     ),
   );
+
+  // After runApp so the consent form has an activity to show on.
+  sl<AdService>().initialize();
 }
 
 class MyApp extends StatelessWidget {

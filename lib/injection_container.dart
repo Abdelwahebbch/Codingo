@@ -1,9 +1,13 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:get_it/get_it.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:pfe_test/core/ads/ad_service.dart';
 import 'package:pfe_test/core/cache/cache_manager.dart';
 import 'package:pfe_test/core/cache/cache_store.dart';
-import 'package:pfe_test/core/network/appwrite_database.dart';
-import 'package:pfe_test/core/network/appwrite_service.dart';
 import 'package:pfe_test/core/network/cloud_functions_client.dart';
+import 'package:pfe_test/core/network/firestore_database.dart';
 import 'package:pfe_test/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:pfe_test/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:pfe_test/features/auth/domain/repositories/auth_repository.dart';
@@ -51,7 +55,7 @@ import 'package:pfe_test/features/settings/presentation/providers/feedback_provi
 final sl = GetIt.instance;
 
 /// Registers every data source, repository, use case and provider.
-/// Call once at startup, before `runApp`.
+/// Call once at startup, after `initFirebase` and before `runApp`.
 void initDependencies() {
   _core();
   _dataSources();
@@ -62,18 +66,21 @@ void initDependencies() {
 
 void _core() {
   sl
-    ..registerLazySingleton(AppwriteService.new)
     ..registerLazySingleton<CacheStore>(PersistentCacheStore.new)
     ..registerLazySingleton(() => CacheManager(sl()))
-    ..registerLazySingleton(() => AppwriteDatabase(sl(), sl()))
-    ..registerLazySingleton(CloudFunctionsClient.new);
+    ..registerLazySingleton(
+        () => FirestoreDatabase(FirebaseFirestore.instance, sl()))
+    ..registerLazySingleton(CloudFunctionsClient.new)
+    ..registerLazySingleton(AdService.new);
 }
 
 void _dataSources() {
   sl
-    ..registerLazySingleton(() => AuthRemoteDataSource(sl()))
-    ..registerLazySingleton(() => ProfileRemoteDataSource(sl(), sl()))
-    ..registerLazySingleton(() => MissionRemoteDataSource(sl()))
+    ..registerLazySingleton(() =>
+        AuthRemoteDataSource(FirebaseAuth.instance, GoogleSignIn.instance))
+    ..registerLazySingleton(
+        () => ProfileRemoteDataSource(sl(), FirebaseStorage.instance))
+    ..registerLazySingleton(() => MissionRemoteDataSource(sl(), sl()))
     ..registerLazySingleton(() => TutorRemoteDataSource(sl()))
     ..registerLazySingleton(() => GoalsRemoteDataSource(sl()))
     ..registerLazySingleton(() => const OnboardingLocalDataSource())

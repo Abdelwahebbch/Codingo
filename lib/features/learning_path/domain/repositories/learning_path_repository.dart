@@ -6,9 +6,9 @@ abstract interface class LearningPathRepository {
   /// not been generated yet.
   Future<LearningPath> getLearningPath(String userId);
 
-  /// Asks the backend to generate a learning path from the user's goals.
+  /// Asks the backend to generate a learning path from the signed-in
+  /// user's goals.
   Future<void> requestGeneration({
-    required String userId,
     required String language,
     required Map<String, dynamic> goals,
   });
@@ -20,9 +20,5 @@ abstract interface class LearningPathRepository {
   Future<void> saveMission(Mission mission);
 
   /// Asks the backend to generate missions for one concept.
-  Future<void> requestConceptMissions({
-    required String learningPathId,
-    required String userId,
-    required String concept,
-  });
+  Future<void> requestConceptMissions(String conceptId);
 }
