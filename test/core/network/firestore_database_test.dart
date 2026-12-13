@@ -78,4 +78,21 @@ void main() {
     await subscription.cancel();
     expect(events, ['create a', 'create b', 'delete a']);
   });
+
+  test('watches a single row', () async {
+    final events = <String>[];
+    final subscription = db
+        .watchRows(tableId: 't', rowId: 'a')
+        .listen((e) => events.add('${e.type.name} ${e.row.data['v']}'));
+    await pumpEventQueue();
+    expect(events, isEmpty, reason: 'the row does not exist yet');
+    await db.createRow(tableId: 't', rowId: 'a', data: {'v': 1});
+    await pumpEventQueue();
+    await db.updateRow(tableId: 't', rowId: 'a', data: {'v': 2});
+    await pumpEventQueue();
+    await db.deleteRow(tableId: 't', rowId: 'a');
+    await pumpEventQueue();
+    await subscription.cancel();
+    expect(events, ['create 1', 'update 2', 'delete 2']);
+  });
 }
