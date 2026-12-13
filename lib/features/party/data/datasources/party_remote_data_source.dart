@@ -6,6 +6,7 @@ import 'package:pfe_test/features/party/data/models/party_models.dart';
 import 'package:pfe_test/features/party/domain/entities/entity_change.dart';
 import 'package:pfe_test/features/party/domain/entities/party.dart';
 import 'package:pfe_test/features/party/domain/entities/party_quiz_question.dart';
+import 'package:pfe_test/features/party/domain/repositories/party_repository.dart';
 
 class PartyRemoteDataSource {
   PartyRemoteDataSource(this._db, this._functions);
@@ -15,8 +16,6 @@ class PartyRemoteDataSource {
 
   static const _publicParties = RowQuery(equal: {'isPublic': true});
 
-  String newPartyId() => _db.newId();
-
   Future<String?> findHostedPartyId(String hostId) async {
     final rows = await _db.getRows(
       tableId: Tables.party,
@@ -25,25 +24,39 @@ class PartyRemoteDataSource {
     return rows.isEmpty ? null : rows.first.id;
   }
 
-  Future<void> createParty(Party party) async {
-    await _db.createRow(
-      tableId: Tables.party,
-      rowId: party.partyId,
-      data: PartyModel.toCreateMap(party),
+  Future<String> createParty(PartyPlayer host, PartySettings settings) async {
+    final result = await _functions.call(CloudFunctions.createParty, {
+      ..._profile(host),
+      'name': settings.name,
+      'maxMembers': settings.maxMembers,
+      'difficulty': settings.difficulty,
+      'totalRounds': settings.totalRounds,
+      'isPublic': settings.isPublic,
+    });
+    return result['partyId'] as String;
+  }
+
+  Future<({JoinStatus status, String? partyId})> joinParty(
+      String code, PartyPlayer player) async {
+    final result = await _functions
+        .call(CloudFunctions.joinParty, {..._profile(player), 'code': code});
+    return (
+      status: JoinStatus.values.byName(result['status'] as String),
+      partyId: result['partyId'] as String?,
     );
   }
+
+  static Map<String, dynamic> _profile(PartyPlayer player) =>
+      {'username': player.username, 'imageId': player.imageId};
+
+  Future<void> leaveParty() => _functions.call(CloudFunctions.leaveParty);
+
+  Future<void> kickMember(String userId) =>
+      _functions.call(CloudFunctions.kickPartyPlayer, {'playerId': userId});
 
   Future<Party> getParty(String partyId) async {
     final row = await _db.getRow(tableId: Tables.party, rowId: partyId);
     return PartyModel.fromRow(row);
-  }
-
-  Future<Party?> findPartyByCode(String code) async {
-    final rows = await _db.getRows(
-      tableId: Tables.party,
-      query: RowQuery(equal: {'partyCode': code}),
-    );
-    return rows.isEmpty ? null : PartyModel.fromRow(rows.first);
   }
 
   Future<List<PartyMember>> getMembers(String partyId) async {
@@ -53,27 +66,6 @@ class PartyRemoteDataSource {
     );
     return rows.map((r) => PartyMemberModel.fromMap(r.data)).toList();
   }
-
-  Future<PartyMember> getMember(String userId) async {
-    final row = await _db.getRow(tableId: Tables.partyMember, rowId: userId);
-    return PartyMemberModel.fromMap(row.data);
-  }
-
-  Future<void> addMember(String partyId, PartyMember member,
-      {required bool includeSubmitFlag}) async {
-    await _db.createRow(
-      tableId: Tables.partyMember,
-      rowId: member.userId,
-      data: PartyMemberModel.toCreateMap(partyId, member,
-          includeSubmitFlag: includeSubmitFlag),
-    );
-  }
-
-  Future<void> deleteMember(String userId) =>
-      _db.deleteRow(tableId: Tables.partyMember, rowId: userId);
-
-  Future<void> deleteParty(String partyId) =>
-      _db.deleteRow(tableId: Tables.party, rowId: partyId);
 
   Future<void> updateParty(String partyId, Map<String, dynamic> data) async {
     await _db.updateRow(tableId: Tables.party, rowId: partyId, data: data);
@@ -91,12 +83,26 @@ class PartyRemoteDataSource {
     return rows.map((r) => PartyQuizQuestionModel.fromMap(r.data)).toList();
   }
 
-  Future<void> requestQuizzes(Party party, String difficulty) async {
-    await _functions.call(CloudFunctions.createPartyQuizzes, {
-      'partyId': party.partyId,
-      'difficulty': difficulty,
-      'rounds': party.totalRounds,
-    });
+  /// As long as the function may take to write the questions.
+  static const _startTimeout = Duration(seconds: 120);
+
+  Future<void> startGame(String partyId) => _functions.call(
+      CloudFunctions.startPartyGame, {'partyId': partyId}, _startTimeout);
+
+  Future<int> answerQuestion(String gameId, int round, int? answer) async {
+    final result = await _functions.call(CloudFunctions.answerPartyQuestion,
+        {'gameId': gameId, 'round': round, 'answer': answer});
+    return result['correct'] as int;
+  }
+
+  Future<GameResult> finishGame(String gameId, List<int?> answers) async {
+    final result = await _functions.call(
+        CloudFunctions.finishPartyGame, {'gameId': gameId, 'answers': answers});
+    return (
+      score: result['score'] as int,
+      correctAnswers: result['correctAnswers'] as int,
+      totalAnswers: result['totalAnswers'] as int,
+    );
   }
 
   Future<void> saveHistory(Party party, List<PartyMember> ranked) async {
@@ -107,8 +113,8 @@ class PartyRemoteDataSource {
         'partyId': party.partyId,
         'partyName': party.partyName,
         'partyMembers': ranked.map(PartyMemberModel.toHistoryJson).toList(),
-        'startedAt': party.startedAt.toString(),
-        'completedAt': party.endedAt.toString(),
+        'startedAt': party.startedAt?.toUtc().toIso8601String(),
+        'completedAt': party.endedAt?.toUtc().toIso8601String(),
         'membersId': ranked.map((m) => m.userId).toList(),
       },
     );

@@ -12,11 +12,7 @@ import 'package:pfe_test/features/party/presentation/utils/party_ui.dart';
 import 'package:provider/provider.dart';
 
 class PartyResultsScreen extends StatefulWidget {
-  final String rowId;
-  const PartyResultsScreen({
-    super.key,
-    required this.rowId,
-  });
+  const PartyResultsScreen({super.key});
 
   @override
   State<PartyResultsScreen> createState() => _PartyResultsScreenState();
@@ -29,14 +25,13 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
   late AnimationController _animationController;
   late AnimationController _confettiController;
   bool _isLoading = true;
+  bool _loadFailed = false;
   bool _isLeaving = false;
-  late bool isHost;
 
   @override
   void initState() {
     super.initState();
     _provider = Provider.of<PartyProvider>(context, listen: false);
-    isHost = _provider.isHost;
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 900),
       vsync: this,
@@ -59,43 +54,54 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
 
   Future<void> _loadResults() async {
     final progress = Provider.of<ProgressProvider>(context, listen: false);
+    if (!_isLoading) setState(() => _isLoading = true);
+    var failed = false;
     try {
       await _provider.updateMembersDetails();
     } catch (e) {
-      debugPrint('PartyResults - could not load scores: $e');
+      failed = true;
     }
     if (!mounted) return;
     setState(() {
       _rankedMembers = _provider.ranking;
       _isLoading = false;
+      _loadFailed = failed;
     });
+    if (failed) return;
+
+    final winners = _rankedMembers.winners;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (reduceMotion) {
       _animationController.value = 1;
     } else {
       _animationController.forward();
-      if (_rankedMembers.isNotEmpty && _rankedMembers.first.score > 0) {
-        _confettiController.forward();
-      }
+      if (winners.isNotEmpty) _confettiController.forward();
     }
-    if (_rankedMembers.isEmpty) return;
 
-    try {
-      if (isHost) await _provider.savePartyHistory(_rankedMembers);
-      final winner = _rankedMembers.first;
-      if (winner.userId == _provider.currentUserId && winner.score > 0) {
-        await progress.updateUserPoints(_provider.partyMember.score);
-      }
-    } catch (e) {
-      debugPrint('PartyResults - could not save results: $e');
+    if (_provider.isHost && _rankedMembers.isNotEmpty) {
+      _provider.savePartyHistory(_rankedMembers).catchError((Object e) =>
+          debugPrint('PartyResults - could not save the history: $e'));
     }
+    for (final winner in winners) {
+      if (winner.userId != _provider.currentUserId) continue;
+      try {
+        await progress.updateUserPoints(winner.score);
+      } catch (e) {
+        debugPrint('PartyResults - could not save the points: $e');
+      }
+    }
+  }
+
+  static String _joinNames(List<PartyMember> members) {
+    final names = members.map((m) => m.username).toList();
+    return '${names.take(names.length - 1).join(', ')} and ${names.last}';
   }
 
   Future<void> exit() async {
     if (_isLeaving) return;
     setState(() => _isLeaving = true);
     try {
-      await _provider.leaveLobby(null);
+      await _provider.leaveLobby();
     } catch (e) {
       debugPrint('PartyResults - leave failed: $e');
     }
@@ -120,11 +126,15 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
   @override
   Widget build(BuildContext context) {
     if (_isLoading) return const _WaitingForPlayers();
+    if (_loadFailed) {
+      return _ResultsFailed(
+          onRetry: _loadResults, onLeave: exit, isLeaving: _isLeaving);
+    }
+    // The host may have left and passed the party on to this player.
+    final isHost = context.select<PartyProvider, bool>((p) => p.isHost);
     final textTheme = context.theme.textTheme;
-    final hasWinner = _rankedMembers.isNotEmpty;
-    final iWon = hasWinner &&
-        _rankedMembers.first.userId == _provider.currentUserId &&
-        _rankedMembers.first.score > 0;
+    final winners = _rankedMembers.winners;
+    final iWon = winners.any((m) => m.userId == _provider.currentUserId);
     final avgScore = _rankedMembers.isEmpty
         ? 0
         : _rankedMembers.fold<int>(0, (sum, m) => sum + m.score) ~/
@@ -158,9 +168,12 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
                               style: textTheme.headlineMedium),
                           const SizedBox(height: 4),
                           Text(
-                            hasWinner
-                                ? '${_rankedMembers.first.username} takes the crown'
-                                : 'No scores were recorded',
+                            switch (winners) {
+                              [] => 'Nobody scored this time',
+                              [final winner] =>
+                                '${winner.username} takes the crown',
+                              _ => '${_joinNames(winners)} share the crown',
+                            },
                             textAlign: TextAlign.center,
                             style: textTheme.bodyMedium,
                           ),
@@ -168,7 +181,7 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
                       ),
                     ),
                     const SizedBox(height: 24),
-                    if (hasWinner)
+                    if (_rankedMembers.isNotEmpty)
                       _Podium(
                         members: _rankedMembers.take(3).toList(),
                         animation: _animationController,
@@ -183,7 +196,7 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
                           index: i,
                           step: const Duration(milliseconds: 60),
                           child: _RankRow(
-                            position: i + 1,
+                            position: _rankedMembers.placeOf(_rankedMembers[i]),
                             member: _rankedMembers[i],
                             isMe: _rankedMembers[i].userId ==
                                 _provider.currentUserId,
@@ -207,7 +220,8 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
                                 icon: Icons.insights_rounded),
                             _Stat(
                                 label: 'Questions',
-                                value: _provider.party.totalRounds,
+                                value: _rankedMembers.fold(
+                                    0, (n, m) => math.max(n, m.totalAnswers)),
                                 icon: Icons.quiz_rounded),
                           ],
                         ),
@@ -255,6 +269,53 @@ class _PartyResultsScreenState extends State<PartyResultsScreen>
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown when the scores could not be loaded.
+class _ResultsFailed extends StatelessWidget {
+  const _ResultsFailed(
+      {required this.onRetry, required this.onLeave, required this.isLeaving});
+
+  final VoidCallback onRetry;
+  final VoidCallback onLeave;
+  final bool isLeaving;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        body: AmbientBackground(
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const EmptyState(
+                    icon: Icons.wifi_off_rounded,
+                    title: 'Could not load the results',
+                    message: 'Check your connection and try again.',
+                  ),
+                  GradientButton(
+                    label: 'TRY AGAIN',
+                    icon: Icons.refresh_rounded,
+                    onPressed: isLeaving ? null : onRetry,
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: isLeaving ? null : onLeave,
+                    child: const Text('BACK TO HOME'),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -346,26 +407,28 @@ class _Podium extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final order = [1, 0, 2].where((i) => i < members.length).toList();
+    // Players with the same score stand on the same step.
+    int step(int i) => members.placeOf(members[i]) - 1;
     return SizedBox(
       height: 340,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          for (final place in order)
+          for (final i in order)
             Expanded(
               child: _PodiumColumn(
-                member: members[place],
-                place: place,
-                height: _heights[place],
-                color: _colors[place],
-                medal: _medals[place],
-                isMe: members[place].userId == currentUserId,
+                member: members[i],
+                place: step(i),
+                height: _heights[step(i)],
+                color: _colors[step(i)],
+                medal: _medals[step(i)],
+                isMe: members[i].userId == currentUserId,
                 // 3rd rises first, the winner last.
                 animation: CurvedAnimation(
                   parent: animation,
                   curve: Interval(
-                    [0.3, 0.15, 0.0][place],
-                    [0.3, 0.15, 0.0][place] + 0.55,
+                    [0.3, 0.15, 0.0][step(i)],
+                    [0.3, 0.15, 0.0][step(i)] + 0.55,
                     curve: Curves.easeOutBack,
                   ),
                 ),

@@ -22,16 +22,15 @@ import 'party/party_provider_test.dart' show providerFor, hostUser;
 void main() {
   setUpAll(registerLocalUseCases);
   late PartyProvider party;
-  late FakePartyRepository repo;
+  late FakePartyBackend backend;
 
   setUp(() async {
-    repo = FakePartyRepository();
-    party = await providerFor(repo, hostUser);
+    backend = FakePartyBackend();
+    party = await providerFor(backend, hostUser);
     await party.createParty(
         name: 'Friday quiz',
         maxMembers: 4,
         difficulty: 'beginner',
-        gameMode: 'quiz',
         totalRounds: 2,
         isPublic: true);
   });
@@ -124,7 +123,6 @@ void main() {
             PartyQuizQuestion(
                 question: 'What does SQL stand for?',
                 options: ['Structured Query Language', 'Simple Query Logic'],
-                correct: 0,
                 category: 'Databases'),
           ]),
         );
@@ -134,9 +132,12 @@ void main() {
             findsOneWidget);
         await unmount(tester);
 
-        party.partyMember.score = 20;
-        await party.submitAnswer();
-        await pump(tester, PartyResultsScreen(rowId: party.party.partyId));
+        await party.startParty();
+        party.updateParty(backend.parties[party.party.partyId]!);
+        party.beginGame(2);
+        await party.answer(1, 0);
+        await party.finishGame();
+        await pump(tester, const PartyResultsScreen());
         await settle(tester, seconds: 4);
         expect(find.text('You won! 🏆'), findsOneWidget);
         await unmount(tester);

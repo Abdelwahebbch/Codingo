@@ -19,7 +19,6 @@ class _PartyCreateScreenState extends State<PartyCreateScreen> {
   final TextEditingController _partyNameController = TextEditingController();
   int _maxMembers = 4;
   String _difficulty = 'intermediate';
-  String _gameMode = 'quiz';
   int _totalRounds = 5;
   bool isPublic = false;
   bool isStarting = false;
@@ -65,7 +64,6 @@ class _PartyCreateScreenState extends State<PartyCreateScreen> {
       name: _partyNameController.text,
       maxMembers: _maxMembers,
       difficulty: _difficulty,
-      gameMode: _gameMode,
       totalRounds: _totalRounds,
       isPublic: isPublic,
     );
@@ -82,7 +80,6 @@ class _PartyCreateScreenState extends State<PartyCreateScreen> {
     await _busy(() async {
       existingPartyId = await provider.checkExistingParty();
       if (existingPartyId.isEmpty) {
-        await provider.checkExistingPartyMember();
         await _createParty(provider);
       }
     });
@@ -114,14 +111,17 @@ class _PartyCreateScreenState extends State<PartyCreateScreen> {
     switch (choice) {
       case _ExistingPartyChoice.goToParty:
         await _busy(() async {
-          await provider.goToExistingParty(existingPartyId);
-          if (mounted) _openLobby();
+          final opened = await provider.goToExistingParty(existingPartyId);
+          if (!mounted) return;
+          if (opened) {
+            _openLobby();
+          } else {
+            _showSnack('Your party is in the middle of a game. '
+                'Try again when it is over.');
+          }
         });
       case _ExistingPartyChoice.createNew:
-        await _busy(() async {
-          await provider.leaveLobby(existingPartyId);
-          await _createParty(provider);
-        });
+        await _busy(() => _createParty(provider));
     }
   }
 
@@ -189,15 +189,6 @@ class _PartyCreateScreenState extends State<PartyCreateScreen> {
               options: const ['beginner', 'intermediate', 'advanced'],
               selected: _difficulty,
               onSelected: (v) => setState(() => _difficulty = v),
-            ),
-          )),
-          step(_Section(
-            icon: Icons.videogame_asset_outlined,
-            title: 'Game mode',
-            child: _ChoiceRow(
-              options: const ['quiz', 'missions', 'mixed'],
-              selected: _gameMode,
-              onSelected: (v) => setState(() => _gameMode = v),
             ),
           )),
           step(AppCard(

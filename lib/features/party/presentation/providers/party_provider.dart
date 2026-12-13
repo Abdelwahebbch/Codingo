@@ -1,8 +1,11 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
+import 'package:pfe_test/core/usecase/usecase.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
 import 'package:pfe_test/features/party/domain/entities/entity_change.dart';
 import 'package:pfe_test/features/party/domain/entities/party.dart';
 import 'package:pfe_test/features/party/domain/entities/party_quiz_question.dart';
+import 'package:pfe_test/features/party/domain/repositories/party_repository.dart';
 import 'package:pfe_test/features/party/domain/usecases/party_usecases.dart';
 import 'package:pfe_test/features/profile/domain/entities/user_progress.dart';
 
@@ -13,18 +16,16 @@ class PartyProvider with ChangeNotifier {
     required UserProgress Function() currentProgress,
     required FindHostedParty findHostedParty,
     required CreateParty createParty,
-    required LeaveCurrentMembership leaveCurrentMembership,
     required LoadParty loadParty,
     required LeaveParty leaveParty,
-    required RemoveAllMembers removeAllMembers,
     required JoinParty joinParty,
     required SetMemberReady setMemberReady,
-    required SetPartyStarted setPartyStarted,
     required KickMember kickMember,
+    required StartPartyGame startPartyGame,
+    required ReopenParty reopenParty,
     required GetPartyQuizzes getPartyQuizzes,
-    required RequestPartyQuizzes requestPartyQuizzes,
-    required SubmitPartyResults submitPartyResults,
-    required ResetPartyResults resetPartyResults,
+    required AnswerPartyQuestion answerPartyQuestion,
+    required FinishPartyGame finishPartyGame,
     required GetPartyMembers getPartyMembers,
     required SavePartyHistory savePartyHistory,
     required GetPublicParties getPublicParties,
@@ -34,18 +35,16 @@ class PartyProvider with ChangeNotifier {
   })  : _currentProgress = currentProgress,
         _findHostedParty = findHostedParty,
         _createParty = createParty,
-        _leaveCurrentMembership = leaveCurrentMembership,
         _loadParty = loadParty,
         _leaveParty = leaveParty,
-        _removeAllMembers = removeAllMembers,
         _joinParty = joinParty,
         _setMemberReady = setMemberReady,
-        _setPartyStarted = setPartyStarted,
         _kickMember = kickMember,
+        _startPartyGame = startPartyGame,
+        _reopenParty = reopenParty,
         _getPartyQuizzes = getPartyQuizzes,
-        _requestPartyQuizzes = requestPartyQuizzes,
-        _submitPartyResults = submitPartyResults,
-        _resetPartyResults = resetPartyResults,
+        _answerPartyQuestion = answerPartyQuestion,
+        _finishPartyGame = finishPartyGame,
         _getPartyMembers = getPartyMembers,
         _savePartyHistory = savePartyHistory,
         _getPublicParties = getPublicParties,
@@ -55,24 +54,23 @@ class PartyProvider with ChangeNotifier {
   final UserProgress Function() _currentProgress;
   final FindHostedParty _findHostedParty;
   final CreateParty _createParty;
-  final LeaveCurrentMembership _leaveCurrentMembership;
   final LoadParty _loadParty;
   final LeaveParty _leaveParty;
-  final RemoveAllMembers _removeAllMembers;
   final JoinParty _joinParty;
   final SetMemberReady _setMemberReady;
-  final SetPartyStarted _setPartyStarted;
   final KickMember _kickMember;
+  final StartPartyGame _startPartyGame;
+  final ReopenParty _reopenParty;
   final GetPartyQuizzes _getPartyQuizzes;
-  final RequestPartyQuizzes _requestPartyQuizzes;
-  final SubmitPartyResults _submitPartyResults;
-  final ResetPartyResults _resetPartyResults;
+  final AnswerPartyQuestion _answerPartyQuestion;
+  final FinishPartyGame _finishPartyGame;
   final GetPartyMembers _getPartyMembers;
   final SavePartyHistory _savePartyHistory;
   final GetPublicParties _getPublicParties;
   final WatchParties _watchParties;
 
-  /// How often [updateMembersDetails] polls for submitted answers.
+  /// How often [updateMembersDetails] polls for submitted answers, and the
+  /// pause before a failed request is sent again.
   final Duration pollInterval;
 
   /// How long [updateMembersDetails] waits for slow or disconnected players.
@@ -123,43 +121,51 @@ class PartyProvider with ChangeNotifier {
   Future<String> checkExistingParty() async =>
       await _findHostedParty(currentUserId) ?? '';
 
+  /// Creates a party, leaving any other.
   Future<void> createParty({
     required String name,
     required int maxMembers,
     required String difficulty,
-    required String gameMode,
     required int totalRounds,
     required bool isPublic,
   }) async {
     _setSession(await _createParty(CreatePartyParams(
       host: _player,
-      name: name.trim(),
-      maxMembers: maxMembers,
-      difficulty: difficulty,
-      gameMode: gameMode,
-      totalRounds: totalRounds,
-      isPublic: isPublic,
+      settings: PartySettings(
+        name: name.trim(),
+        maxMembers: maxMembers,
+        difficulty: difficulty,
+        totalRounds: totalRounds,
+        isPublic: isPublic,
+      ),
     )));
   }
 
-  /// Leaves any party the user is still a member of.
-  Future<void> checkExistingPartyMember() =>
-      _leaveCurrentMembership(currentUserId);
-
-  Future<void> goToExistingParty(String partyId) async {
-    _setSession(await _loadParty(
-        LoadPartyParams(partyId: partyId, userId: currentUserId)));
+  /// Opens the lobby of a party the user hosts. Returns false while its
+  /// players are in the middle of a game.
+  Future<bool> goToExistingParty(String partyId) async {
+    final params = LoadPartyParams(partyId: partyId, userId: currentUserId);
+    var session = await _loadParty(params);
+    if (session.party.isPlaying(clock.now(), grace: resultsTimeout)) {
+      return false;
+    }
+    if (session.party.isStarted) {
+      // The last game is over. Loaded again because the lobby first sees the
+      // last loaded version, and would start the old game.
+      await _reopenParty(partyId);
+      session = await _loadParty(params);
+    }
+    _setSession(session);
+    return true;
   }
 
-  /// Leaves the current party, or closes the hosted party [partyId].
-  Future<void> leaveLobby(String? partyId) async {
+  /// Leaves the party. In the lobby, a host leaving closes it; after the
+  /// start, another player becomes the host.
+  Future<void> leaveLobby() async {
     _isLeaving = true;
     stopWaitingForResults();
     try {
-      await _leaveParty(LeavePartyParams(
-          userId: currentUserId,
-          party: partyId == null ? party : null,
-          partyId: partyId));
+      await _leaveParty(const NoParams());
       notifyListeners();
     } catch (e) {
       _isLeaving = false;
@@ -185,8 +191,6 @@ class PartyProvider with ChangeNotifier {
         return session.party.partyId;
     }
   }
-
-  Future<void> deleteAllMembers() => _removeAllMembers(party);
 
   /// Reloads the member list, catching players who joined before the
   /// realtime subscription was open.
@@ -225,23 +229,22 @@ class PartyProvider with ChangeNotifier {
     deleteMemberFromLocal(userId);
   }
 
-  /// Asks the backend to generate this party's questions.
-  Future<void> requestQuizzes() => _requestPartyQuizzes(party);
-
   Future<List<PartyQuizQuestion>> getQuiz() => _getPartyQuizzes(party.partyId);
 
-  Future<void> startParty() => _setPartyStarted(
-      SetPartyStartedParams(partyId: party.partyId, isStarted: true));
+  /// Has the questions written, then starts the game for everyone.
+  Future<void> startParty() => _startPartyGame(party.partyId);
 
-  Future<void> partyPlayAgain() => _setPartyStarted(
-      SetPartyStartedParams(partyId: party.partyId, isStarted: false));
+  Future<void> partyPlayAgain() => _reopenParty(party.partyId);
 
   // ----------------------------------------------------------------- game
 
-  /// Resets scores before a game so a replay does not reuse the previous
-  /// game's points or "submitted" flags.
-  Future<void> beginGame() async {
-    party.startedAt = DateTime.now();
+  /// The user's answers in the current game, `null` where they gave none.
+  List<int?> _answers = [];
+
+  /// Clears the previous game before a new one with [questionCount]
+  /// questions. The backend has reset the stored scores.
+  void beginGame(int questionCount) {
+    _answers = List.filled(questionCount, null);
     party.endedAt = null;
     for (final m in [...party.members, partyMember]) {
       m
@@ -251,58 +254,89 @@ class PartyProvider with ChangeNotifier {
         ..isSubmit = false;
     }
     notifyListeners();
-    await _resetPartyResults(currentUserId);
   }
 
-  /// Records one answered round for the current user.
-  void recordAnswer({required bool isCorrect}) {
-    partyMember
-      ..score += isCorrect ? 10 : 0
-      ..correctAnswers += isCorrect ? 1 : 0
-      ..totalAnswers += 1;
+  /// Locks in the answer to [round] (from 1), `null` for none. Returns the
+  /// index of the correct option.
+  Future<int> answer(int round, int? index) {
+    _answers[round - 1] = index;
+    return _answerPartyQuestion(AnswerPartyQuestionParams(
+        gameId: party.gameId, round: round, answer: index));
   }
 
-  Future<void> submitAnswer() async {
-    partyMember.isSubmit = true;
-    await _submitPartyResults(partyMember);
-    notifyListeners();
+  static const _finishAttempts = 3;
+
+  /// Sends the answers and gets the score, trying again when it fails.
+  Future<void> finishGame() async {
+    final params =
+        FinishPartyGameParams(gameId: party.gameId, answers: _answers);
+    for (var attempt = 1;; attempt++) {
+      try {
+        final result = await _finishPartyGame(params);
+        partyMember
+          ..score = result.score
+          ..correctAnswers = result.correctAnswers
+          ..totalAnswers = result.totalAnswers
+          ..isSubmit = true;
+        notifyListeners();
+        return;
+      } catch (e) {
+        debugPrint('PartyProvider.finishGame - attempt $attempt: $e');
+        if (attempt == _finishAttempts) rethrow;
+        await Future<void>.delayed(pollInterval);
+      }
+    }
   }
 
   /// Polls the members until everyone has submitted, updating their scores
   /// as they arrive. Gives up after [resultsTimeout] (a player may have
   /// disconnected) or when [stopWaitingForResults] is called.
+  ///
+  /// A failed poll is tried again. Throws when the scores could not be
+  /// loaded at the end.
   Future<void> updateMembersDetails() async {
     final generation = ++_pollGeneration;
-    final deadline = DateTime.now().add(resultsTimeout);
+    final deadline = clock.now().add(resultsTimeout);
     while (generation == _pollGeneration) {
-      final remote = await _getPartyMembers(party.partyId);
-      if (generation != _pollGeneration) return;
-      var allSubmitted = true;
-      for (final r in remote) {
-        for (final local in party.members.where((m) => m.userId == r.userId)) {
-          local
-            ..score = r.score
-            ..correctAnswers = r.correctAnswers
-            ..totalAnswers = r.totalAnswers
-            ..isSubmit = r.isSubmit;
-        }
-        if (!r.isSubmit) allSubmitted = false;
+      final isLast = !clock.now().isBefore(deadline);
+      try {
+        final remote = await _getPartyMembers(party.partyId);
+        if (generation != _pollGeneration) return;
+        _applyResults(remote);
+        if (isLast || remote.every((m) => m.isSubmit)) break;
+      } catch (e) {
+        debugPrint('PartyProvider.updateMembersDetails - error: $e');
+        if (isLast) rethrow;
       }
-      // Players who left mid-game are no longer ranked.
-      final remoteIds = remote.map((m) => m.userId).toSet();
-      party.members.removeWhere((m) => !remoteIds.contains(m.userId));
-      notifyListeners();
-      if (allSubmitted || !DateTime.now().isBefore(deadline)) break;
-      await Future.delayed(pollInterval);
+      await Future<void>.delayed(pollInterval);
     }
-    party.endedAt ??= DateTime.now();
+    party.endedAt ??= clock.now();
+  }
+
+  void _applyResults(List<PartyMember> remote) {
+    for (final r in remote) {
+      for (final local in party.members.where((m) => m.userId == r.userId)) {
+        local
+          ..score = r.score
+          ..correctAnswers = r.correctAnswers
+          ..totalAnswers = r.totalAnswers
+          ..isSubmit = r.isSubmit;
+      }
+    }
+    // Players who left mid-game are no longer ranked.
+    final remoteIds = remote.map((m) => m.userId).toSet();
+    party.members.removeWhere((m) => !remoteIds.contains(m.userId));
+    notifyListeners();
   }
 
   void stopWaitingForResults() => _pollGeneration++;
 
-  /// Members sorted by score, best first.
-  List<PartyMember> get ranking =>
-      List.of(party.members)..sort((a, b) => b.score.compareTo(a.score));
+  /// Members sorted by score, best first. Equal scores are sorted by id, so
+  /// every player sees the same order.
+  List<PartyMember> get ranking => List.of(party.members)
+    ..sort((a, b) => a.score == b.score
+        ? a.userId.compareTo(b.userId)
+        : b.score.compareTo(a.score));
 
   Future<void> savePartyHistory(List<PartyMember> rankedMembers) {
     return _savePartyHistory(
@@ -340,8 +374,14 @@ class PartyProvider with ChangeNotifier {
   void updateMemberReady(String userId, bool isReady) =>
       _setReady(userId, isReady);
 
-  void setStartedLocally(bool isStarted) {
-    party.isStarted = isStarted;
+  /// Takes over what can change in the party row: the game and the host.
+  void updateParty(Party remote) {
+    party
+      ..isStarted = remote.isStarted
+      ..gameId = remote.gameId
+      ..startedAt = remote.startedAt
+      ..hostId = remote.hostId
+      ..hostName = remote.hostName;
     notifyListeners();
   }
 
@@ -349,4 +389,15 @@ class PartyProvider with ChangeNotifier {
     party.members.removeWhere((m) => m.userId == memberId);
     notifyListeners();
   }
+}
+
+/// Positions in a list sorted by score, where equal scores share a place.
+extension PartyRanking on List<PartyMember> {
+  /// Place of [member], from 1.
+  int placeOf(PartyMember member) =>
+      1 + where((m) => m.score > member.score).length;
+
+  /// Everyone with the best score, or nobody when no point was made.
+  List<PartyMember> get winners =>
+      where((m) => m.score > 0 && placeOf(m) == 1).toList();
 }

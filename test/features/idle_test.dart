@@ -17,7 +17,7 @@ void main() {
   setUpAll(registerLocalUseCases);
 
   Future<void> pump(WidgetTester tester, Widget home) async {
-    final party = await providerFor(FakePartyRepository(), hostUser);
+    final party = await providerFor(FakePartyBackend(), hostUser);
     final auth = party.authProvider;
     await tester.pumpWidget(MultiProvider(
       providers: [

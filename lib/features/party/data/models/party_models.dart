@@ -15,27 +15,15 @@ abstract final class PartyModel {
       hostId: data['hostId'],
       hostName: data['hostName'],
       maxMembers: data['maxMembers'] ?? 4,
-      difficulty: data['difficulty'] ?? 'Normal',
-      gameMode: data['gameMode'] ?? 'Classic',
+      difficulty: data['difficulty'] ?? 'intermediate',
       totalRounds: data['totalRounds'] ?? 5,
       isStarted: data['isStarted'] ?? false,
+      gameId: data['gameId'] ?? '',
+      startedAt: DateTime.tryParse(data['startedAt'] ?? ''),
       isPublic: data['isPublic'] ?? false,
       nbMembers: data['memberCount'] ?? 1,
     );
   }
-
-  static Map<String, dynamic> toCreateMap(Party party) => {
-        'partyCode': party.partyCode,
-        'partyName': party.partyName,
-        'hostId': party.hostId,
-        'hostName': party.hostName,
-        'maxMembers': party.maxMembers,
-        'difficulty': party.difficulty,
-        'gameMode': party.gameMode,
-        'totalRounds': party.totalRounds,
-        'isStarted': party.isStarted,
-        'isPublic': party.isPublic,
-      };
 }
 
 abstract final class PartyMemberModel {
@@ -44,7 +32,7 @@ abstract final class PartyMemberModel {
       userId: data['userId'],
       username: data['username'] ?? '',
       imageId: data['imageId'] ?? '',
-      joinedAt: DateTime.tryParse(data['joinedAt'] ?? '') ?? DateTime.now(),
+      joinedAt: DateTime.tryParse(data['createdAt'] ?? '') ?? DateTime.now(),
       score: data['score'] ?? 0,
       correctAnswers: data['correctAnswers'] ?? 0,
       totalAnswers: data['totalAnswers'] ?? 0,
@@ -52,24 +40,6 @@ abstract final class PartyMemberModel {
       isSubmit: data['isSubmit'] ?? false,
     );
   }
-
-  static Map<String, dynamic> toCreateMap(
-    String partyId,
-    PartyMember member, {
-    required bool includeSubmitFlag,
-  }) =>
-      {
-        'partyId': partyId,
-        'userId': member.userId,
-        'username': member.username,
-        'imageId': member.imageId,
-        'joinedAt': member.joinedAt.toIso8601String(),
-        'score': member.score,
-        'correctAnswers': member.correctAnswers,
-        'totalAnswers': member.totalAnswers,
-        'isReady': member.isReady,
-        if (includeSubmitFlag) 'isSubmit': member.isSubmit,
-      };
 
   static String toHistoryJson(PartyMember m) => jsonEncode({
         'userId': m.userId,
@@ -79,7 +49,7 @@ abstract final class PartyMemberModel {
         'correctAnswers': m.correctAnswers,
         'totalAnswers': m.totalAnswers,
         'isReady': m.isReady,
-        'joinedAt': m.joinedAt.toIso8601String(),
+        'joinedAt': m.joinedAt.toUtc().toIso8601String(),
         'isSubmit': m.isSubmit,
       });
 }
@@ -89,10 +59,6 @@ abstract final class PartyQuizQuestionModel {
     return PartyQuizQuestion(
       question: data['question'],
       options: data['options'] as List<dynamic>? ?? const [],
-      // Stored as a number or a numeric string depending on the generator.
-      correct: data['correct'] is int
-          ? data['correct']
-          : int.tryParse('${data['correct']}') ?? -1,
       category: data['category'] ?? '',
     );
   }
