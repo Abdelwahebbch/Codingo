@@ -180,10 +180,9 @@ class FirestoreDatabase {
     String? rowId,
     RowQuery query = const RowQuery(),
   }) {
-    final rows = rowId == null
-        ? query.apply(_table(tableId))
-        : _table(tableId).where(FieldPath.documentId, isEqualTo: rowId);
-    return rows
+    if (rowId != null) return _watchRow(tableId, rowId);
+    return query
+        .apply(_table(tableId))
         .snapshots()
         .expand((snapshot) => snapshot.docChanges.map((c) => RealtimeRowEvent(
             switch (c.type) {
@@ -192,6 +191,26 @@ class FirestoreDatabase {
               DocumentChangeType.removed => RealtimeChangeType.delete,
             },
             _toRow(c.doc))));
+  }
+
+  /// Reads the row directly instead of through a query, because security
+  /// rules can allow reading one row without allowing to search for it.
+  Stream<RealtimeRowEvent> _watchRow(String tableId, String rowId) {
+    DbRow? last;
+    return _table(tableId).doc(rowId).snapshots().expand((doc) {
+      final previous = last;
+      final row = last = doc.exists ? _toRow(doc) : null;
+      return [
+        if (row != null)
+          RealtimeRowEvent(
+              previous == null
+                  ? RealtimeChangeType.create
+                  : RealtimeChangeType.update,
+              row)
+        else if (previous != null)
+          RealtimeRowEvent(RealtimeChangeType.delete, previous),
+      ];
+    });
   }
 
   static DbRow _toRow(DocumentSnapshot<Map<String, dynamic>> doc) =>
