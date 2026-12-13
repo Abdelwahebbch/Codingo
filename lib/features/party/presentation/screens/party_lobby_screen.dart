@@ -25,9 +25,13 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
   late final PartyProvider _provider;
   bool _isStarting = false;
 
-  /// Last `isStarted` value seen on the party row.
+  /// Last values seen on the party row.
   bool _lastStarted = false;
+  String _lastGameId = '';
   bool _inGame = false;
+
+  /// The game has started, but its questions could not be loaded.
+  bool _questionsFailed = false;
   StreamSubscription<EntityChange<Party>>? _partySubscription;
   StreamSubscription<EntityChange<PartyMember>>? _membersSubscription;
 
@@ -37,8 +41,11 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
   void initState() {
     super.initState();
     _provider = Provider.of<PartyProvider>(context, listen: false);
-    _partySubscription = _provider.watchParty().listen(_onPartyChange);
-    _membersSubscription = _provider.watchMembers().listen(_onMemberChange);
+    _partySubscription =
+        _provider.watchParty().listen(_onPartyChange, onError: _onWatchError);
+    _membersSubscription = _provider
+        .watchMembers()
+        .listen(_onMemberChange, onError: _onWatchError);
     // Players who joined before the subscriptions opened would be missed.
     _provider.refreshMembers().catchError(
         (Object e) => debugPrint('PartyLobby - refresh failed: $e'));
@@ -57,6 +64,9 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
     _membersSubscription = null;
   }
 
+  void _onWatchError(Object error) =>
+      debugPrint('PartyLobby - subscription failed: $error');
+
   Future<void> _onPartyChange(EntityChange<Party> change) async {
     if (change.type == ChangeType.delete) {
       if (!_provider.isLeaving && mounted) {
@@ -65,44 +75,58 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
       }
       return;
     }
-    final isStarted = change.entity.isStarted;
-    if (isStarted == _lastStarted) return;
+    _provider.updateParty(change.entity);
+    final Party(:isStarted, :gameId) = change.entity;
+    // After a lost connection only the latest state arrives, so one game can
+    // directly follow another.
+    if (isStarted == _lastStarted && (!isStarted || gameId == _lastGameId)) {
+      return;
+    }
     _lastStarted = isStarted;
-    _provider.setStartedLocally(isStarted);
+    _lastGameId = gameId;
 
-    if (isStarted) {
-      await _enterGame();
-    } else if (_inGame && mounted) {
+    if (_inGame && mounted) {
       // Host chose "Play again": return from the results to the lobby.
       Navigator.popUntil(
           context, (route) => route == _lobbyRoute || route.isFirst);
       _inGame = false;
+    }
+    if (isStarted) {
+      await _enterGame();
+    } else if (_questionsFailed && mounted) {
+      setState(() => _questionsFailed = false);
     }
   }
 
   /// This screen's route, used to pop the quiz/results back to it.
   ModalRoute<dynamic>? _lobbyRoute;
 
+  static const _loadAttempts = 3;
+
+  /// Loads the questions and opens the quiz. The others are already playing,
+  /// so a player whose connection failed can try again.
   Future<void> _enterGame() async {
-    List<PartyQuizQuestion> questions;
-    try {
-      questions = await _provider.getQuiz();
-    } catch (e) {
-      debugPrint('PartyLobby - could not load questions: $e');
-      questions = const [];
-    }
-    if (questions.isEmpty) {
-      // Generation failed: reset so the host can try again.
-      if (_provider.isHost) {
-        await _provider.partyPlayAgain().catchError((Object _) {});
-        if (mounted) {
-          _showSnack('Oops! Something went wrong while preparing your quiz. '
-              'Please try again or later.');
-        }
+    if (_questionsFailed) setState(() => _questionsFailed = false);
+    final gameId = _party.gameId;
+    var questions = const <PartyQuizQuestion>[];
+    for (var attempt = 1; attempt <= _loadAttempts; attempt++) {
+      try {
+        questions = await _provider.getQuiz();
+        if (questions.isNotEmpty) break;
+      } catch (e) {
+        debugPrint('PartyLobby - could not load questions: $e');
       }
+      if (attempt < _loadAttempts) {
+        await Future<void>.delayed(_provider.pollInterval);
+      }
+    }
+    // The host may have ended this game in the meantime.
+    if (!mounted || !_party.isStarted || _party.gameId != gameId) return;
+    if (questions.isEmpty) {
+      setState(() => _questionsFailed = true);
+      _showSnack('Could not load the quiz. Check your connection.');
       return;
     }
-    if (!mounted) return;
     _inGame = true;
     await Navigator.push(
       context,
@@ -123,13 +147,9 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
         _provider.deleteMemberFromLocal(member.userId);
         // Our own deletion is expected when we leave voluntarily.
         if (_provider.isLeaving) return;
-        final hostLeft = !_provider.isHost && member.userId == _party.hostId;
-        final kicked = member.userId == _provider.currentUserId;
-        if (hostLeft || kicked) {
+        if (member.userId == _provider.currentUserId) {
           _cancelSubscriptions();
-          _goHome(hostLeft
-              ? 'The owner just closed the party'
-              : 'The owner just kicked you from the party');
+          _goHome('The owner just kicked you from the party');
         }
       case ChangeType.unknown:
         break;
@@ -153,7 +173,7 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
   Future<void> _leave() async {
     _cancelSubscriptions();
     try {
-      await _provider.leaveLobby(null);
+      await _provider.leaveLobby();
     } catch (e) {
       debugPrint('PartyLobby - leave failed: $e');
     }
@@ -184,7 +204,6 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
     }
     setState(() => _isStarting = true);
     try {
-      await _provider.requestQuizzes();
       await _provider.startParty();
     } catch (e) {
       debugPrint('PartyLobby - start failed: $e');
@@ -307,9 +326,6 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
                                 icon: Icons.signal_cellular_alt_rounded,
                                 label: _party.difficulty),
                             _InfoChip(
-                                icon: Icons.videogame_asset_outlined,
-                                label: _party.gameMode),
-                            _InfoChip(
                                 icon: Icons.repeat_rounded,
                                 label: '${_party.totalRounds} rounds'),
                           ],
@@ -361,20 +377,28 @@ class _PartyLobbyScreenState extends State<PartyLobbyScreen> {
                         ),
                 ),
                 const SizedBox(height: 12),
-                GradientButton(
-                  label: isReady ? "READY! TAP TO UNDO" : 'MARK AS READY',
-                  icon: isReady
-                      ? Icons.check_circle_rounded
-                      : Icons.radio_button_unchecked_rounded,
-                  gradient: isReady
-                      ? const LinearGradient(colors: [
-                          Color(0xFF16A34A),
-                          AppTheme.successColor,
-                        ])
-                      : AppTheme.brandGradient,
-                  onPressed: _toggleReady,
-                ),
-                if (isHostUser) ...[
+                if (_questionsFailed)
+                  GradientButton(
+                    label: 'TRY TO JOIN THE GAME AGAIN',
+                    icon: Icons.refresh_rounded,
+                    gradient: AppTheme.accentGradient,
+                    onPressed: _enterGame,
+                  )
+                else
+                  GradientButton(
+                    label: isReady ? "READY! TAP TO UNDO" : 'MARK AS READY',
+                    icon: isReady
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    gradient: isReady
+                        ? const LinearGradient(colors: [
+                            Color(0xFF16A34A),
+                            AppTheme.successColor,
+                          ])
+                        : AppTheme.brandGradient,
+                    onPressed: _toggleReady,
+                  ),
+                if (isHostUser && !_questionsFailed) ...[
                   const SizedBox(height: 10),
                   GradientButton(
                     label:

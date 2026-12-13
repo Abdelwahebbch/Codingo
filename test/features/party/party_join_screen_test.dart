@@ -12,7 +12,7 @@ import '../../helpers/fake_party_repository.dart';
 import 'party_provider_test.dart' show providerFor;
 
 void main() {
-  late FakePartyRepository repo;
+  late FakePartyBackend backend;
   late PartyProvider provider;
 
   final listed = Party(
@@ -25,9 +25,9 @@ void main() {
   );
 
   setUp(() async {
-    repo = FakePartyRepository();
+    backend = FakePartyBackend();
     provider = await providerFor(
-        repo, const AppUser(id: 'me-user-id', email: '', name: 'Me'));
+        backend, const AppUser(id: 'me-user-id', email: '', name: 'Me'));
   });
 
   Future<void> pumpScreen(WidgetTester tester) async {
@@ -41,17 +41,17 @@ void main() {
 
   testWidgets('shows public parties and keeps realtime updates in sync',
       (tester) async {
-    repo.parties[listed.partyId] = listed;
+    backend.parties[listed.partyId] = listed;
     await pumpScreen(tester);
     expect(find.text('Open party'), findsOneWidget);
 
     // Duplicate create event: still listed once.
-    repo.partyEvents.add(EntityChange(ChangeType.create, listed));
+    backend.partyEvents.add(EntityChange(ChangeType.create, listed));
     await tester.pump();
     expect(find.text('Open party'), findsOneWidget);
 
     // Made private: removed from the list.
-    repo.partyEvents.add(EntityChange(
+    backend.partyEvents.add(EntityChange(
         ChangeType.update,
         Party(
             partyId: 'p1',
@@ -67,9 +67,9 @@ void main() {
 
   testWidgets('joining a party that no longer exists shows an error',
       (tester) async {
-    repo.parties[listed.partyId] = listed;
+    backend.parties[listed.partyId] = listed;
     await pumpScreen(tester);
-    repo.parties.clear(); // host closed it before we tapped Join
+    backend.parties.clear(); // host closed it before we tapped Join
 
     await tester.ensureVisible(find.text('Join'));
     await tester.tap(find.text('Join'));

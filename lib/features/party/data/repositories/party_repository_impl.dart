@@ -11,79 +11,54 @@ class PartyRepositoryImpl implements PartyRepository {
   final PartyRemoteDataSource _remote;
 
   @override
-  String newPartyId() => _remote.newPartyId();
-
-  @override
   Future<String?> findHostedPartyId(String hostId) =>
       guardFirebase(() => _remote.findHostedPartyId(hostId));
 
   @override
-  Future<void> createParty(Party party) =>
-      guardFirebase(() => _remote.createParty(party));
+  Future<String> createParty(PartyPlayer host, PartySettings settings) =>
+      _remote.createParty(host, settings);
+
+  @override
+  Future<({JoinStatus status, String? partyId})> joinParty(
+          String code, PartyPlayer player) =>
+      _remote.joinParty(code, player);
+
+  @override
+  Future<void> leaveParty() => _remote.leaveParty();
+
+  @override
+  Future<void> kickMember(String userId) => _remote.kickMember(userId);
 
   @override
   Future<Party> getParty(String partyId) =>
       guardFirebase(() => _remote.getParty(partyId));
 
   @override
-  Future<Party?> findPartyByCode(String code) =>
-      guardFirebase(() => _remote.findPartyByCode(code));
-
-  @override
   Future<List<PartyMember>> getMembers(String partyId) =>
       guardFirebase(() => _remote.getMembers(partyId));
-
-  @override
-  Future<PartyMember> getMember(String userId) =>
-      guardFirebase(() => _remote.getMember(userId));
-
-  @override
-  Future<void> addMember(String partyId, PartyMember member,
-          {bool includeSubmitFlag = true}) =>
-      guardFirebase(() => _remote.addMember(partyId, member,
-          includeSubmitFlag: includeSubmitFlag));
-
-  @override
-  Future<void> removeMember(String userId) =>
-      guardFirebase(() => _remote.deleteMember(userId));
-
-  @override
-  Future<void> deleteParty(String partyId) =>
-      guardFirebase(() => _remote.deleteParty(partyId));
-
-  @override
-  Future<void> setStarted(String partyId, bool isStarted) => guardFirebase(
-      () => _remote.updateParty(partyId, {'isStarted': isStarted}));
 
   @override
   Future<void> setMemberReady(String userId, bool isReady) =>
       guardFirebase(() => _remote.updateMember(userId, {'isReady': isReady}));
 
   @override
-  Future<void> submitResults(PartyMember member) =>
-      guardFirebase(() => _remote.updateMember(member.userId, {
-            'correctAnswers': member.correctAnswers,
-            'score': member.score,
-            'totalAnswers': member.totalAnswers,
-            'isSubmit': true,
-          }));
+  Future<void> startGame(String partyId) => _remote.startGame(partyId);
 
   @override
-  Future<void> resetResults(String userId) =>
-      guardFirebase(() => _remote.updateMember(userId, {
-            'score': 0,
-            'correctAnswers': 0,
-            'totalAnswers': 0,
-            'isSubmit': false,
-          }));
+  Future<void> reopenParty(String partyId) =>
+      guardFirebase(() => _remote.updateParty(partyId, {'isStarted': false}));
 
   @override
   Future<List<PartyQuizQuestion>> getQuizzes(String partyId) =>
       guardFirebase(() => _remote.getQuizzes(partyId));
 
   @override
-  Future<void> requestQuizzes(Party party, String difficulty) =>
-      _remote.requestQuizzes(party, difficulty);
+  Future<int> answerQuestion(String gameId, int round, int? answer) =>
+      _remote.answerQuestion(gameId, round, answer);
+
+  @override
+  Future<GameResult> finishGame(String gameId, List<int?> answers) =>
+      _remote.finishGame(gameId, answers);
 
   @override
   Future<void> saveHistory(Party party, List<PartyMember> rankedMembers) =>

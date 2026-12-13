@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:pfe_test/features/party/domain/entities/party.dart';
 import 'package:pfe_test/features/party/domain/entities/party_quiz_question.dart';
@@ -24,34 +26,52 @@ class PartyQuizScreen extends StatefulWidget {
 }
 
 class _PartyQuizScreenState extends State<PartyQuizScreen> {
-  static const _roundSeconds = 30;
-  static const _revealDelay = Duration(seconds: 2);
-
   late final PartyProvider _provider;
   late final Party _party;
+
+  /// Rounds follow the clock rather than count ticks: ticks stop while the
+  /// app is in the background, which would leave the player behind.
+  late final DateTime _startedAt;
   int _currentRound = 1;
-  int _timeRemaining = _roundSeconds;
+  int _timeRemaining = Party.answerTime.inSeconds;
   int? _selectedIndex;
-  bool _answered = false;
-  bool _revealed = false;
   Timer? _timer;
 
-  PartyQuizQuestion get _currentQuestion =>
-      widget.questions[(_currentRound - 1) % widget.questions.length];
+  /// The correct option, known once the player's answer is locked in.
+  int? _correct;
+
+  /// The answer could not be sent. It is sent again at the end.
+  bool _checkFailed = false;
+
+  int get _totalRounds => widget.questions.length;
+  bool get _isTimeUp => _timeRemaining == 0;
+  bool get _answered => _selectedIndex != null || _isTimeUp;
+  bool get _revealed => _isTimeUp && _correct != null;
+
+  PartyQuizQuestion get _currentQuestion => widget.questions[_currentRound - 1];
+
+  String get _status {
+    if (!_answered) return 'Pick an answer';
+    if (!_isTimeUp) return 'Answer locked in. Waiting for the timer…';
+    if (_checkFailed) return 'No connection. Your answer will count later.';
+    if (!_revealed) return 'Checking…';
+    return _selectedIndex == _correct
+        ? 'Correct! +10 points'
+        : 'Next question coming up…';
+  }
 
   @override
   void initState() {
     super.initState();
     _provider = Provider.of<PartyProvider>(context, listen: false);
     _party = _provider.party;
+    _startedAt = clock.now();
     // After the first frame: resetting notifies listeners, which is not
     // allowed while this screen is being built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _provider
-          .beginGame()
-          .catchError((Object e) => debugPrint('PartyQuiz - reset failed: $e'));
+      if (mounted) _provider.beginGame(_totalRounds);
     });
-    _startRound();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
   }
 
   @override
@@ -60,56 +80,58 @@ class _PartyQuizScreenState extends State<PartyQuizScreen> {
     super.dispose();
   }
 
-  void _startRound() {
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _timeRemaining--);
-      if (_timeRemaining <= 0) _endRound();
+  void _onTick() {
+    final roundTime = Party.answerTime + Party.revealTime;
+    final elapsed =
+        math.max(0, clock.now().difference(_startedAt).inMilliseconds);
+    final round = elapsed ~/ roundTime.inMilliseconds + 1;
+    if (round > _totalRounds) {
+      _timer?.cancel();
+      _finish();
+      return;
+    }
+    final inRound = elapsed % roundTime.inMilliseconds;
+    final left = Party.answerTime.inMilliseconds - inRound;
+    final wasTimeUp = _isTimeUp && round == _currentRound;
+    setState(() {
+      if (round != _currentRound) {
+        _currentRound = round;
+        _selectedIndex = null;
+        _correct = null;
+        _checkFailed = false;
+      }
+      _timeRemaining = math.max(0, (left / 1000).ceil());
     });
+    if (_isTimeUp && !wasTimeUp && _selectedIndex == null) _sendAnswer(null);
   }
 
   /// Players answer at their own pace, but rounds end together when the
   /// timer runs out, so everyone stays on the same question.
   void _selectAnswer(int index) {
     if (_answered) return;
-    setState(() {
-      _answered = true;
-      _selectedIndex = index;
-    });
+    setState(() => _selectedIndex = index);
+    _sendAnswer(index);
   }
 
-  void _endRound() {
-    _timer?.cancel();
+  Future<void> _sendAnswer(int? index) async {
+    final round = _currentRound;
+    int? correct;
+    try {
+      correct = await _provider.answer(round, index);
+    } catch (e) {
+      debugPrint('PartyQuiz - answer failed: $e');
+    }
+    if (!mounted || round != _currentRound) return;
     setState(() {
-      _answered = true;
-      _revealed = true;
-    });
-    _provider.recordAnswer(
-        isCorrect: _selectedIndex == _currentQuestion.correct);
-
-    Future.delayed(_revealDelay, () async {
-      if (!mounted) return;
-      if (_currentRound < _party.totalRounds) {
-        setState(() {
-          _currentRound++;
-          _timeRemaining = _roundSeconds;
-          _answered = false;
-          _revealed = false;
-          _selectedIndex = null;
-        });
-        _startRound();
-      } else {
-        await _finish();
-      }
+      _correct = correct;
+      _checkFailed = correct == null;
     });
   }
 
   Future<void> _finish() async {
     try {
-      await _provider.submitAnswer();
+      await _provider.finishGame();
     } catch (e) {
-      debugPrint('PartyQuiz - submit failed: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Could not send your score. Results may be '
@@ -119,16 +141,14 @@ class _PartyQuizScreenState extends State<PartyQuizScreen> {
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (context) => PartyResultsScreen(rowId: _party.partyId),
-      ),
+      MaterialPageRoute(builder: (context) => const PartyResultsScreen()),
     );
   }
 
   Future<void> _leave() async {
     _timer?.cancel();
     try {
-      await _provider.leaveLobby(null);
+      await _provider.leaveLobby();
     } catch (e) {
       debugPrint('PartyQuiz - leave failed: $e');
     }
@@ -178,7 +198,7 @@ class _PartyQuizScreenState extends State<PartyQuizScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: textTheme.titleMedium),
-                          Text('Round $_currentRound of ${_party.totalRounds}',
+                          Text('Round $_currentRound of $_totalRounds',
                               style: textTheme.bodySmall),
                         ],
                       ),
@@ -191,12 +211,12 @@ class _PartyQuizScreenState extends State<PartyQuizScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                _RoundProgress(
-                    current: _currentRound, total: _party.totalRounds),
+                _RoundProgress(current: _currentRound, total: _totalRounds),
                 const SizedBox(height: 20),
                 Center(
                   child: _CountdownRing(
-                      seconds: _timeRemaining, total: _roundSeconds),
+                      seconds: _timeRemaining,
+                      total: Party.answerTime.inSeconds),
                 ),
                 const SizedBox(height: 20),
                 Expanded(
@@ -227,18 +247,12 @@ class _PartyQuizScreenState extends State<PartyQuizScreen> {
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 250),
                   child: Text(
-                    key: ValueKey('$_answered$_revealed'),
-                    _revealed
-                        ? (_selectedIndex == question.correct
-                            ? 'Correct! +10 points'
-                            : 'Next question coming up…')
-                        : _answered
-                            ? 'Answer locked in. Waiting for the timer…'
-                            : 'Pick an answer',
+                    key: ValueKey(_status),
+                    _status,
                     textAlign: TextAlign.center,
                     style: textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: _revealed && _selectedIndex == question.correct
+                      color: _revealed && _selectedIndex == _correct
                           ? AppTheme.successColor
                           : null,
                     ),
@@ -274,7 +288,7 @@ class _PartyQuizScreenState extends State<PartyQuizScreen> {
               letter: String.fromCharCode(65 + index),
               text: question.options[index].toString(),
               isSelected: _selectedIndex == index,
-              isCorrect: index == question.correct,
+              isCorrect: index == _correct,
               revealed: _revealed,
               enabled: !_answered,
               onTap: () => _selectAnswer(index),

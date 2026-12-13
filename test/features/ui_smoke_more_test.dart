@@ -109,7 +109,7 @@ void main() {
 
   setUpAll(registerLocalUseCases);
   setUp(() async {
-    party = await providerFor(FakePartyRepository(), hostUser);
+    party = await providerFor(FakePartyBackend(), hostUser);
   });
 
   for (final mode in [ThemeMode.dark, ThemeMode.light]) {

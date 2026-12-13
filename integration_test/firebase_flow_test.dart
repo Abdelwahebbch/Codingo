@@ -13,6 +13,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:pfe_test/core/cache/cache_manager.dart';
 import 'package:pfe_test/core/error/failures.dart';
 import 'package:pfe_test/core/network/firebase_setup.dart';
+import 'package:pfe_test/core/usecase/usecase.dart';
 import 'package:pfe_test/features/auth/domain/repositories/auth_repository.dart';
 import 'package:pfe_test/features/learning_path/domain/repositories/learning_path_repository.dart';
 import 'package:pfe_test/features/missions/domain/entities/chat_message.dart';
@@ -172,65 +173,90 @@ void main() {
   testWidgets('party with two players', (_) async {
     final repo = sl<PartyRepository>();
 
+    Future<PartySession> load(String partyId, PartyPlayer player) =>
+        sl<LoadParty>()(
+            LoadPartyParams(partyId: partyId, userId: player.userId));
+
     var ada = await signIn('ada');
     final hosted = (await sl<CreateParty>()(CreatePartyParams(
       host: ada,
-      name: 'Quiz night',
-      maxMembers: 4,
-      difficulty: 'Normal',
-      gameMode: 'Classic',
-      totalRounds: 3,
-      isPublic: true,
+      settings: const PartySettings(
+        name: 'Quiz night',
+        maxMembers: 4,
+        difficulty: 'beginner',
+        totalRounds: 3,
+        isPublic: true,
+      ),
     )))
         .party;
+    final partyId = hosted.partyId;
     await expectLater(
-        repo.getPublicParties(excludeHostId: ada.userId).then(
-            (parties) => parties.where((p) => p.partyId == hosted.partyId)),
+        repo
+            .getPublicParties(excludeHostId: ada.userId)
+            .then((parties) => parties.where((p) => p.partyId == partyId)),
         completion(isEmpty));
-    await repo.requestQuizzes(hosted, 'Normal');
-    expect(await repo.getQuizzes(hosted.partyId), hasLength(3));
+    await repo.setMemberReady(ada.userId, true);
+    // A game needs two players.
+    await expectLater(repo.startGame(partyId), throwsA(isA<ServerFailure>()));
 
     // Bob joins by code, in any case.
-    final bob = await signIn('bob');
+    var bob = await signIn('bob');
     final listed = await repo.getPublicParties(excludeHostId: bob.userId);
-    expect(listed.map((p) => p.partyId), contains(hosted.partyId));
+    expect(listed.map((p) => p.partyId), contains(partyId));
     final joined = await sl<JoinParty>()(
         JoinPartyParams(code: hosted.partyCode.toUpperCase(), player: bob));
     expect(joined, isA<PartyJoined>());
 
     final changes = <String>[];
-    final members = repo.watchMembers(hosted.partyId).listen((c) =>
+    final members = repo.watchMembers(partyId).listen((c) =>
         changes.add('${c.type.name} ${c.entity.username} ${c.entity.isReady}'));
     final parties = repo
-        .watchParty(hosted.partyId)
+        .watchParty(partyId)
         .listen((c) => changes.add('${c.type.name} party'));
     await Future<void>.delayed(const Duration(seconds: 2));
     await repo.setMemberReady(bob.userId, true);
     await Future<void>.delayed(const Duration(seconds: 2));
     expect(changes,
-        containsAll(['create Ada false', 'create Bob false', 'create party']));
+        containsAll(['create Ada true', 'create Bob false', 'create party']));
     expect(changes, contains('update Bob true'));
-    // Bob may neither start the game nor write scores for others.
-    await expectLater(repo.setStarted(hosted.partyId, true),
-        throwsA(isA<UnauthorizedFailure>()));
+    // Bob may neither start nor restart the game.
+    await expectLater(
+        repo.startGame(partyId), throwsA(isA<UnauthorizedFailure>()));
+    await expectLater(
+        repo.reopenParty(partyId), throwsA(isA<UnauthorizedFailure>()));
     await members.cancel();
     await parties.cancel();
 
-    // The host leaving closes the party for everyone.
+    // Ada starts and plays. The fake AI always makes option 0 correct.
     ada = await signIn('ada');
-    final session = await sl<LoadParty>()(
-        LoadPartyParams(partyId: hosted.partyId, userId: ada.userId));
-    expect(session.party.members, hasLength(2));
-    await repo.setStarted(hosted.partyId, true);
+    await repo.startGame(partyId);
+    expect(await repo.getQuizzes(partyId), hasLength(3));
+    var session = await load(partyId, ada);
+    final gameId = session.party.gameId;
+    expect(session.party.isStarted, isTrue);
+    expect(await repo.answerQuestion(gameId, 1, 0), 0);
+    expect(await repo.answerQuestion(gameId, 2, null), 0);
+    expect(await repo.finishGame(gameId, [0, null, 0]),
+        (score: 20, correctAnswers: 2, totalAnswers: 3));
+    session = await load(partyId, ada);
+    expect(session.self.score, 20);
     await repo.saveHistory(session.party, session.party.members);
-    await sl<LeaveParty>()(
-        LeavePartyParams(userId: ada.userId, party: session.party));
-    expect(await repo.getMembers(hosted.partyId), isEmpty);
-    await expectLater(
-        repo.getParty(hosted.partyId), throwsA(isA<NotFoundFailure>()));
+
+    // Once the game has started, another player replaces a host who leaves.
+    await sl<LeaveParty>()(const NoParams());
+    bob = await signIn('bob');
+    session = await load(partyId, bob);
+    expect(session.party.hostId, bob.userId);
+    expect(session.party.members, hasLength(1));
+
+    // In the lobby, the host leaving closes the party.
+    await repo.reopenParty(partyId);
+    await sl<LeaveParty>()(const NoParams());
+    await expectLater(repo.getParty(partyId), throwsA(isA<NotFoundFailure>()));
+    expect(await repo.getMembers(partyId), isEmpty);
     // A cloud function removes the questions.
     for (var i = 0; i < 30; i++) {
-      if ((await repo.getQuizzes(hosted.partyId)).isEmpty) return;
+      if ((await repo.getQuizzes(partyId)).isEmpty) return;
       await Future<void>.delayed(const Duration(seconds: 1));
     }
     fail('The questions of the closed party were not removed');

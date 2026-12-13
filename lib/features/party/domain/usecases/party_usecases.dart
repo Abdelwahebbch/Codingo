@@ -5,25 +5,12 @@ import 'package:pfe_test/features/party/domain/entities/party.dart';
 import 'package:pfe_test/features/party/domain/entities/party_quiz_question.dart';
 import 'package:pfe_test/features/party/domain/repositories/party_repository.dart';
 
-/// The current player.
-class PartyPlayer {
-  const PartyPlayer(
-      {required this.userId, required this.username, required this.imageId});
-  final String userId;
-  final String username;
-  final String imageId;
-
-  PartyMember toNewMember() => PartyMember(
-      userId: userId,
-      username: username,
-      imageId: imageId,
-      joinedAt: DateTime.now());
-}
-
 /// A party together with the current player's own membership.
 class PartySession {
   const PartySession({required this.party, required this.self});
   final Party party;
+
+  /// A copy of the player's row in [Party.members].
   final PartyMember self;
 }
 
@@ -35,145 +22,59 @@ class FindHostedParty implements UseCase<String?, String> {
   Future<String?> call(String hostId) => _repository.findHostedPartyId(hostId);
 }
 
-class CreatePartyParams {
-  const CreatePartyParams({
-    required this.host,
-    required this.name,
-    required this.maxMembers,
-    required this.difficulty,
-    required this.gameMode,
-    required this.totalRounds,
-    required this.isPublic,
-  });
-  final PartyPlayer host;
-  final String name;
-  final int maxMembers;
-  final String difficulty;
-  final String gameMode;
-  final int totalRounds;
-  final bool isPublic;
-}
-
-/// Creates a party hosted by the current player and joins it.
-class CreateParty implements UseCase<PartySession, CreatePartyParams> {
-  const CreateParty(this._repository);
-  final PartyRepository _repository;
-
-  /// Join code: 3 characters of the host id + 3 of the party id, in lower
-  /// case like [JoinParty.normalizeCode] expects.
-  static String joinCode(String hostId, String partyId) =>
-      (hostId.substring(1, 4) + partyId.substring(17, 20)).toLowerCase();
-
-  @override
-  Future<PartySession> call(CreatePartyParams p) async {
-    final partyId = _repository.newPartyId();
-    final party = Party(
-      partyId: partyId,
-      partyCode: joinCode(p.host.userId, partyId),
-      partyName: p.name,
-      hostId: p.host.userId,
-      hostName: p.host.username,
-      maxMembers: p.maxMembers,
-      difficulty: p.difficulty,
-      gameMode: p.gameMode,
-      totalRounds: p.totalRounds,
-      members: [p.host.toNewMember()],
-      isPublic: p.isPublic,
-    );
-    final self = p.host.toNewMember();
-    await _repository.createParty(party);
-    await _repository.addMember(partyId, self);
-    return PartySession(party: party, self: self);
-  }
-}
-
-/// Removes the player from any party they are still a member of.
-class LeaveCurrentMembership implements UseCase<void, String> {
-  const LeaveCurrentMembership(this._repository);
-  final PartyRepository _repository;
-
-  @override
-  Future<void> call(String userId) async {
-    try {
-      await _repository.getMember(userId);
-      await _repository.removeMember(userId);
-    } catch (_) {
-      // Not in a party: nothing to leave.
-    }
-  }
-}
-
 class LoadPartyParams {
   const LoadPartyParams({required this.partyId, required this.userId});
   final String partyId;
   final String userId;
 }
 
-/// Loads a party the player already belongs to.
+/// Loads a party the player belongs to.
 class LoadParty implements UseCase<PartySession, LoadPartyParams> {
   const LoadParty(this._repository);
   final PartyRepository _repository;
 
   @override
   Future<PartySession> call(LoadPartyParams p) async {
-    final party = await _repository.getParty(p.partyId);
-    party.members = await _repository.getMembers(p.partyId);
-    final self = await _repository.getMember(p.userId);
-    return PartySession(party: party, self: self);
+    final [party as Party, members as List<PartyMember>] =
+        await Future.wait<Object>([
+      _repository.getParty(p.partyId),
+      _repository.getMembers(p.partyId),
+    ]);
+    party.members = members;
+    for (final member in members) {
+      if (member.userId == p.userId) {
+        return PartySession(party: party, self: member.copy());
+      }
+    }
+    throw const NotFoundFailure('Not a member of this party');
   }
 }
 
-class LeavePartyParams {
-  const LeavePartyParams({required this.userId, this.party, this.partyId});
-  final String userId;
-
-  /// The party in the lobby, used when [partyId] is null.
-  final Party? party;
-
-  /// A previously hosted party to close instead.
-  final String? partyId;
+class CreatePartyParams {
+  const CreatePartyParams({required this.host, required this.settings});
+  final PartyPlayer host;
+  final PartySettings settings;
 }
 
-/// Leaves a party. A host leaving closes the party for everyone.
-class LeaveParty implements UseCase<void, LeavePartyParams> {
-  const LeaveParty(this._repository, this._removeAllMembers);
+/// Creates a party hosted by the current player and joins it.
+class CreateParty implements UseCase<PartySession, CreatePartyParams> {
+  const CreateParty(this._repository, this._loadParty);
   final PartyRepository _repository;
-  final RemoveAllMembers _removeAllMembers;
+  final LoadParty _loadParty;
 
   @override
-  Future<void> call(LeavePartyParams p) async {
-    if (p.partyId != null) {
-      await _repository.deleteParty(p.partyId!);
-      await _repository.removeMember(p.userId);
-      return;
-    }
-    final party = p.party!;
-    if (party.hostId.contains(p.userId)) {
-      await _repository.deleteParty(party.partyId);
-      await _removeAllMembers(party);
-    } else {
-      await _repository.removeMember(p.userId);
-    }
+  Future<PartySession> call(CreatePartyParams p) async {
+    final partyId = await _repository.createParty(p.host, p.settings);
+    return _loadParty(LoadPartyParams(partyId: partyId, userId: p.host.userId));
   }
 }
 
-class RemoveAllMembers implements UseCase<void, Party> {
-  const RemoveAllMembers(this._repository);
+class LeaveParty implements UseCase<void, NoParams> {
+  const LeaveParty(this._repository);
   final PartyRepository _repository;
 
-  /// Removes every member stored for the party, plus any known locally
-  /// (the local list can miss players who joined moments ago).
   @override
-  Future<void> call(Party party) async {
-    final ids = {
-      ...party.members.map((m) => m.userId),
-      ...(await _repository.getMembers(party.partyId)).map((m) => m.userId),
-    };
-    await Future.wait(ids.map((id) => _repository
-        .removeMember(id)
-        .catchError((Object _) {}, test: (e) => e is NotFoundFailure)));
-    party.members.clear();
-  }
+  Future<void> call(NoParams params) => _repository.leaveParty();
 }
 
 sealed class JoinPartyResult {
@@ -204,27 +105,20 @@ class JoinPartyParams {
 }
 
 class JoinParty implements UseCase<JoinPartyResult, JoinPartyParams> {
-  const JoinParty(this._repository);
+  const JoinParty(this._repository, this._loadParty);
   final PartyRepository _repository;
-
-  /// Codes are stored in lower case; accept any case and spaces.
-  static String normalizeCode(String code) =>
-      code.replaceAll(' ', '').toLowerCase();
+  final LoadParty _loadParty;
 
   @override
   Future<JoinPartyResult> call(JoinPartyParams p) async {
-    final party = await _repository.findPartyByCode(normalizeCode(p.code));
-    if (party == null) return const PartyNotFound();
-    if (party.isStarted) return const PartyAlreadyStarted();
-
-    final members = await _repository.getMembers(party.partyId);
-    if (members.length >= party.maxMembers) return const PartyFull();
-
-    await _repository.addMember(party.partyId, p.player.toNewMember(),
-        includeSubmitFlag: false);
-    final self = p.player.toNewMember();
-    party.members = [...members, self];
-    return PartyJoined(PartySession(party: party, self: self));
+    final (:status, :partyId) = await _repository.joinParty(p.code, p.player);
+    return switch (status) {
+      JoinStatus.notFound => const PartyNotFound(),
+      JoinStatus.started => const PartyAlreadyStarted(),
+      JoinStatus.full => const PartyFull(),
+      JoinStatus.joined => PartyJoined(await _loadParty(
+          LoadPartyParams(partyId: partyId!, userId: p.player.userId))),
+    };
   }
 }
 
@@ -243,27 +137,29 @@ class SetMemberReady implements UseCase<void, SetMemberReadyParams> {
       _repository.setMemberReady(p.userId, p.isReady);
 }
 
-class SetPartyStartedParams {
-  const SetPartyStartedParams({required this.partyId, required this.isStarted});
-  final String partyId;
-  final bool isStarted;
-}
-
-class SetPartyStarted implements UseCase<void, SetPartyStartedParams> {
-  const SetPartyStarted(this._repository);
-  final PartyRepository _repository;
-
-  @override
-  Future<void> call(SetPartyStartedParams p) =>
-      _repository.setStarted(p.partyId, p.isStarted);
-}
-
 class KickMember implements UseCase<void, String> {
   const KickMember(this._repository);
   final PartyRepository _repository;
 
   @override
-  Future<void> call(String userId) => _repository.removeMember(userId);
+  Future<void> call(String userId) => _repository.kickMember(userId);
+}
+
+class StartPartyGame implements UseCase<void, String> {
+  const StartPartyGame(this._repository);
+  final PartyRepository _repository;
+
+  @override
+  Future<void> call(String partyId) => _repository.startGame(partyId);
+}
+
+/// Brings everyone back to the lobby, to play again.
+class ReopenParty implements UseCase<void, String> {
+  const ReopenParty(this._repository);
+  final PartyRepository _repository;
+
+  @override
+  Future<void> call(String partyId) => _repository.reopenParty(partyId);
 }
 
 class GetPartyQuizzes implements UseCase<List<PartyQuizQuestion>, String> {
@@ -275,29 +171,37 @@ class GetPartyQuizzes implements UseCase<List<PartyQuizQuestion>, String> {
       _repository.getQuizzes(partyId);
 }
 
-class RequestPartyQuizzes implements UseCase<void, Party> {
-  const RequestPartyQuizzes(this._repository);
-  final PartyRepository _repository;
-
-  @override
-  Future<void> call(Party party) =>
-      _repository.requestQuizzes(party, party.difficulty);
+class AnswerPartyQuestionParams {
+  const AnswerPartyQuestionParams(
+      {required this.gameId, required this.round, required this.answer});
+  final String gameId;
+  final int round;
+  final int? answer;
 }
 
-class SubmitPartyResults implements UseCase<void, PartyMember> {
-  const SubmitPartyResults(this._repository);
+/// Locks in an answer and returns the index of the correct option.
+class AnswerPartyQuestion implements UseCase<int, AnswerPartyQuestionParams> {
+  const AnswerPartyQuestion(this._repository);
   final PartyRepository _repository;
 
   @override
-  Future<void> call(PartyMember member) => _repository.submitResults(member);
+  Future<int> call(AnswerPartyQuestionParams p) =>
+      _repository.answerQuestion(p.gameId, p.round, p.answer);
 }
 
-class ResetPartyResults implements UseCase<void, String> {
-  const ResetPartyResults(this._repository);
+class FinishPartyGameParams {
+  const FinishPartyGameParams({required this.gameId, required this.answers});
+  final String gameId;
+  final List<int?> answers;
+}
+
+class FinishPartyGame implements UseCase<GameResult, FinishPartyGameParams> {
+  const FinishPartyGame(this._repository);
   final PartyRepository _repository;
 
   @override
-  Future<void> call(String userId) => _repository.resetResults(userId);
+  Future<GameResult> call(FinishPartyGameParams p) =>
+      _repository.finishGame(p.gameId, p.answers);
 }
 
 class GetPartyMembers implements UseCase<List<PartyMember>, String> {

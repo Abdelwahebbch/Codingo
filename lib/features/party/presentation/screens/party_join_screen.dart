@@ -101,7 +101,6 @@ class _PartyJoinScreenState extends State<PartyJoinScreen> {
     setState(() => _isLoading = true);
     String result;
     try {
-      await provider.checkExistingPartyMember();
       result = await provider.joinParty(partyCode);
     } catch (e) {
       debugPrint('PartyJoin - error: $e');
@@ -311,11 +310,6 @@ class _PartyJoinScreenState extends State<PartyJoinScreen> {
                   label: party.difficulty,
                   icon: Icons.signal_cellular_alt_rounded,
                   color: AppTheme.accentColor),
-              const SizedBox(width: 6),
-              Pill(
-                  label: party.gameMode,
-                  icon: Icons.videogame_asset_outlined,
-                  color: AppTheme.warningColor),
               const Spacer(),
               ElevatedButton(
                 onPressed: (party.isFull || _isLoading)

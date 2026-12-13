@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pfe_test/core/error/failures.dart';
 import 'package:pfe_test/features/party/domain/entities/party.dart';
+import 'package:pfe_test/features/party/domain/repositories/party_repository.dart';
 import 'package:pfe_test/features/party/domain/usecases/party_usecases.dart';
 
 import '../../helpers/fake_party_repository.dart';
@@ -8,141 +10,97 @@ const host = PartyPlayer(userId: 'host-user-id', username: 'Host', imageId: '');
 const guest =
     PartyPlayer(userId: 'guest-user-id', username: 'Guest', imageId: '');
 
+// What the backend itself does is tested in functions/test/party.test.js.
 void main() {
-  late FakePartyRepository repo;
+  late FakePartyBackend backend;
 
-  setUp(() => repo = FakePartyRepository());
+  setUp(() => backend = FakePartyBackend());
 
-  Future<PartySession> create({int maxMembers = 4, bool isPublic = true}) {
-    return CreateParty(repo)(CreatePartyParams(
+  Future<PartySession> create({int maxMembers = 4}) {
+    final repo = backend.as(host.userId);
+    return CreateParty(repo, LoadParty(repo))(CreatePartyParams(
       host: host,
-      name: 'Fun',
-      maxMembers: maxMembers,
-      difficulty: 'beginner',
-      gameMode: 'quiz',
-      totalRounds: 3,
-      isPublic: isPublic,
+      settings: PartySettings(
+        name: 'Fun',
+        maxMembers: maxMembers,
+        difficulty: 'beginner',
+        totalRounds: 3,
+        isPublic: true,
+      ),
     ));
   }
 
-  group('CreateParty', () {
-    test('stores the party and the host membership', () async {
-      final session = await create();
-      final party = session.party;
+  Future<JoinPartyResult> join(String code) {
+    final repo = backend.as(guest.userId);
+    return JoinParty(repo, LoadParty(repo))(
+        JoinPartyParams(code: code, player: guest));
+  }
 
-      expect(repo.parties.keys, [party.partyId]);
-      expect(repo.memberRows.keys, [host.userId]);
-      expect(party.members.single.userId, host.userId);
-      expect(session.self.userId, host.userId);
-      // Separate objects: quiz scoring on `self` must not leak into the list.
-      expect(identical(session.self, party.members.single), isFalse);
-    });
-
-    test('join code is 3 chars of the host id + 3 of the party id', () {
-      expect(CreateParty.joinCode('abcdefg', '01234567890123456789'), 'bcd789');
-    });
+  test('CreateParty returns the stored party with the host in it', () async {
+    final session = await create();
+    expect(session.party.partyName, 'Fun');
+    expect(session.party.members.single.userId, host.userId);
+    expect(session.self.userId, host.userId);
+    // Separate objects: the own score must not leak into the list.
+    expect(identical(session.self, session.party.members.single), isFalse);
   });
 
   group('JoinParty', () {
-    Future<JoinPartyResult> join(String code, [PartyPlayer p = guest]) =>
-        JoinParty(repo)(JoinPartyParams(code: code, player: p));
-
-    test('unknown code', () async {
-      expect(await join('zzzzzz'), isA<PartyNotFound>());
-    });
-
-    test('accepts the code in any case and with spaces', () async {
-      final code = (await create()).party.partyCode;
-      final result = await join(' ${code.substring(0, 3).toUpperCase()} '
-          '${code.substring(3)}');
-      expect(result, isA<PartyJoined>());
-    });
-
-    test('started party', () async {
-      final party = (await create()).party;
-      repo.parties[party.partyId]!.isStarted = true;
-      expect(await join(party.partyCode), isA<PartyAlreadyStarted>());
-      expect(repo.memberRows.containsKey(guest.userId), isFalse);
-    });
-
-    test('full party', () async {
-      final party = (await create(maxMembers: 1)).party;
-      expect(await join(party.partyCode), isA<PartyFull>());
-    });
-
-    test('joined: membership stored and local list includes everyone',
-        () async {
+    test('returns the party with everyone in it', () async {
       final party = (await create()).party;
       final result = await join(party.partyCode) as PartyJoined;
-
-      expect(repo.memberRows[guest.userId]!.partyId, party.partyId);
       expect(result.session.party.members.map((m) => m.userId),
-          unorderedEquals([host.userId, guest.userId]));
+          [guest.userId, host.userId]);
       expect(result.session.self.userId, guest.userId);
     });
-  });
 
-  group('LeaveParty', () {
-    late Party party;
-
-    setUp(() async {
-      party = (await create()).party;
-      await JoinParty(repo)(
-          JoinPartyParams(code: party.partyCode, player: guest));
-    });
-
-    LeaveParty leave() => LeaveParty(repo, RemoveAllMembers(repo));
-
-    test('a guest leaving only removes their membership', () async {
-      await leave()(LeavePartyParams(userId: guest.userId, party: party));
-      expect(repo.parties, contains(party.partyId));
-      expect(repo.memberRows.keys, [host.userId]);
-    });
-
-    test('the host leaving closes the party for everyone', () async {
-      await leave()(LeavePartyParams(userId: host.userId, party: party));
-      expect(repo.parties, isEmpty);
-      expect(repo.memberRows, isEmpty);
-    });
-
-    test('removes members missing from the local list', () async {
-      // Joined on another device moments ago; not in `party.members` yet.
-      repo.seedMember(
-          party.partyId,
-          PartyMember(
-              userId: 'late',
-              username: 'Late',
-              imageId: '',
-              joinedAt: DateTime(2026)));
-      await leave()(LeavePartyParams(userId: host.userId, party: party));
-      expect(repo.memberRows, isEmpty);
-    });
-
-    test('closing a previously hosted party by id', () async {
-      await leave()(
-          LeavePartyParams(userId: host.userId, partyId: party.partyId));
-      expect(repo.parties, isEmpty);
-      expect(repo.memberRows.containsKey(host.userId), isFalse);
+    test('reports why it failed', () async {
+      expect(await join('zzzzzz'), isA<PartyNotFound>());
+      final party = (await create(maxMembers: 1)).party;
+      expect(await join(party.partyCode), isA<PartyFull>());
+      backend.parties[party.partyId]!.isStarted = true;
+      expect(await join(party.partyCode), isA<PartyAlreadyStarted>());
     });
   });
 
-  group('LeaveCurrentMembership', () {
-    test('removes a stale membership and ignores a missing one', () async {
-      await create();
-      await LeaveCurrentMembership(repo)(host.userId);
-      expect(repo.memberRows, isEmpty);
-      await LeaveCurrentMembership(repo)(host.userId); // no throw
-    });
+  test('LoadParty refuses a party the player is not in', () async {
+    final party = (await create()).party;
+    await expectLater(
+        LoadParty(backend.as(guest.userId))(
+            LoadPartyParams(partyId: party.partyId, userId: guest.userId)),
+        throwsA(isA<NotFoundFailure>()));
+    await expectLater(
+        LoadParty(backend.as(host.userId))(
+            LoadPartyParams(partyId: 'closed', userId: host.userId)),
+        throwsA(isA<NotFoundFailure>()));
   });
 
-  group('LoadParty', () {
-    test('returns the party with its members and the own membership', () async {
-      final created = (await create()).party;
-      final session = await LoadParty(repo)(
-          LoadPartyParams(partyId: created.partyId, userId: host.userId));
-      expect(session.party.partyCode, created.partyCode);
-      expect(session.party.members.single.userId, host.userId);
-      expect(session.self.userId, host.userId);
-    });
+  test('isPlaying ends when everyone has finished or the time is over', () {
+    final start = DateTime.utc(2026);
+    PartyMember member(bool isSubmit) => PartyMember(
+        userId: '$isSubmit',
+        username: '',
+        imageId: '',
+        joinedAt: start,
+        isSubmit: isSubmit);
+    final party = Party(
+        partyId: '',
+        partyCode: '',
+        partyName: '',
+        hostId: '',
+        hostName: '',
+        totalRounds: 2,
+        startedAt: start,
+        members: [member(true), member(false)]);
+    bool after(int seconds) =>
+        party.isPlaying(start.add(Duration(seconds: seconds)),
+            grace: const Duration(seconds: 10));
+
+    expect(after(5), isFalse, reason: 'not started');
+    party.isStarted = true;
+    expect(after(75), isTrue);
+    expect(after(76), isFalse);
+    party.members = [member(true)];
+    expect(after(5), isFalse);
   });
 }

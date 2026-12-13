@@ -148,19 +148,17 @@ void _useCases() {
     ..registerLazySingleton(() => GetLearningResources(sl()))
     // party
     ..registerLazySingleton(() => FindHostedParty(sl()))
-    ..registerLazySingleton(() => CreateParty(sl()))
-    ..registerLazySingleton(() => LeaveCurrentMembership(sl()))
     ..registerLazySingleton(() => LoadParty(sl()))
-    ..registerLazySingleton(() => RemoveAllMembers(sl()))
-    ..registerLazySingleton(() => LeaveParty(sl(), sl()))
-    ..registerLazySingleton(() => JoinParty(sl()))
+    ..registerLazySingleton(() => CreateParty(sl(), sl()))
+    ..registerLazySingleton(() => LeaveParty(sl()))
+    ..registerLazySingleton(() => JoinParty(sl(), sl()))
     ..registerLazySingleton(() => SetMemberReady(sl()))
-    ..registerLazySingleton(() => SetPartyStarted(sl()))
     ..registerLazySingleton(() => KickMember(sl()))
+    ..registerLazySingleton(() => StartPartyGame(sl()))
+    ..registerLazySingleton(() => ReopenParty(sl()))
     ..registerLazySingleton(() => GetPartyQuizzes(sl()))
-    ..registerLazySingleton(() => RequestPartyQuizzes(sl()))
-    ..registerLazySingleton(() => SubmitPartyResults(sl()))
-    ..registerLazySingleton(() => ResetPartyResults(sl()))
+    ..registerLazySingleton(() => AnswerPartyQuestion(sl()))
+    ..registerLazySingleton(() => FinishPartyGame(sl()))
     ..registerLazySingleton(() => GetPartyMembers(sl()))
     ..registerLazySingleton(() => SavePartyHistory(sl()))
     ..registerLazySingleton(() => GetPublicParties(sl()))
@@ -206,18 +204,16 @@ void _providers() {
           currentProgress: () => sl<ProgressProvider>().progress,
           findHostedParty: sl(),
           createParty: sl(),
-          leaveCurrentMembership: sl(),
           loadParty: sl(),
           leaveParty: sl(),
-          removeAllMembers: sl(),
           joinParty: sl(),
           setMemberReady: sl(),
-          setPartyStarted: sl(),
           kickMember: sl(),
+          startPartyGame: sl(),
+          reopenParty: sl(),
           getPartyQuizzes: sl(),
-          requestPartyQuizzes: sl(),
-          submitPartyResults: sl(),
-          resetPartyResults: sl(),
+          answerPartyQuestion: sl(),
+          finishPartyGame: sl(),
           getPartyMembers: sl(),
           savePartyHistory: sl(),
           getPublicParties: sl(),

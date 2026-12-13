@@ -26,6 +26,12 @@ abstract final class CloudFunctions {
   static const String createDailyMissions = 'createDailyMissions';
   static const String createLearningPath = 'createLearningPath';
   static const String createConceptMissions = 'createConceptMissions';
-  static const String createPartyQuizzes = 'createPartyQuizzes';
+  static const String createParty = 'createParty';
+  static const String joinParty = 'joinParty';
+  static const String leaveParty = 'leaveParty';
+  static const String kickPartyPlayer = 'kickPartyPlayer';
+  static const String startPartyGame = 'startPartyGame';
+  static const String answerPartyQuestion = 'answerPartyQuestion';
+  static const String finishPartyGame = 'finishPartyGame';
   static const String deleteAccount = 'deleteAccount';
 }
