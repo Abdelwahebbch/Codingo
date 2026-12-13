@@ -55,32 +55,38 @@ service cloud.firestore {
       allow update: if isUser(resource.data.learningPathId) && keeps('learningPathId');
     }
 
-    function partyPath(partyId) {
-      return /databases/$(database)/documents/party/$(partyId);
+    function changesOnly(field) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([field]);
+    }
+    function isInParty(partyId) {
+      return get(/databases/$(database)/documents/party_member/$(request.auth.uid))
+        .data.partyId == partyId;
     }
 
+    // Parties are created, joined, left, started and scored by Cloud
+    // Functions. The join code of a private party is only for its players.
     match /party/{partyId} {
-      allow read: if signedIn();
-      allow create: if isUser(request.resource.data.hostId);
-      allow update: if isUser(resource.data.hostId) && keeps('hostId');
-      allow delete: if isUser(resource.data.hostId);
+      allow list: if signedIn()
+        && (resource.data.isPublic == true || isUser(resource.data.hostId));
+      allow get: if signedIn() && (
+        resource == null
+        || resource.data.isPublic == true
+        || isUser(resource.data.hostId)
+        || isInParty(partyId)
+      );
+      // "Play again": the host brings everyone back to the lobby.
+      allow update: if isUser(resource.data.hostId)
+        && changesOnly('isStarted') && request.resource.data.isStarted == false;
     }
 
     // A player is in at most one party, so the row id is the player's id.
     match /party_member/{userId} {
       allow read: if signedIn();
-      allow create: if isUser(userId) && request.resource.data.userId == userId;
-      allow update: if isUser(userId) && keeps('userId') && keeps('partyId');
-      // The host can kick players. Closing a party deletes the party before
-      // its members, who may then be removed by anyone.
-      allow delete: if signedIn() && (
-        isUser(userId)
-        || resource == null
-        || !exists(partyPath(resource.data.partyId))
-        || isUser(get(partyPath(resource.data.partyId)).data.hostId)
-      );
+      allow update: if isUser(userId)
+        && changesOnly('isReady') && request.resource.data.isReady is bool;
     }
 
+    // Questions only: the correct answers are in party_games.
     match /quizzes/{id} {
       allow read: if signedIn();
     }
@@ -94,6 +100,7 @@ service cloud.firestore {
       allow create: if isUser(request.resource.data.userid);
     }
 
-    // ai_usage and generation_locks are only used by Cloud Functions.
+    // ai_usage, generation_locks, party_games and party_answers are only used
+    // by Cloud Functions.
   }
 }

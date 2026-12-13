@@ -35,7 +35,9 @@ beforeEach(async () => {
       'missions/m1': { user_id: 'ada', title: 'T' },
       'learning_paths/ada': { currentLevel: 'Beginner' },
       'learning_path_concepts/c1': { learningPathId: 'ada' },
-      'party/p1': { hostId: 'ada', isPublic: true },
+      'party/p1': { hostId: 'ada', isPublic: true, isStarted: true },
+      'party/private': { hostId: 'ada', isPublic: false, partyCode: 'abc234' },
+      'party_member/eve': { userId: 'eve', partyId: 'private' },
       'party_member/ada': { userId: 'ada', partyId: 'p1' },
       'party_member/bob': { userId: 'bob', partyId: 'p1' },
       'party_member/orphan': { userId: 'orphan', partyId: 'closed' },
@@ -81,27 +83,46 @@ test('missions are listed and created per user', async () => {
 
 test('server-written rows cannot be created by clients', async () => {
   for (const path of ['learning_paths/bob', 'quizzes/q2', 'mission_templates/t', 'ai_usage/bob',
-    'generation_locks/x']) {
+    'generation_locks/x', 'party/p2', 'party_member/new', 'party_games/p1', 'party_answers/bob']) {
     await assertFails(setDoc(doc(bob, path), { partyId: 'p1' }));
   }
 });
 
-test('party: the host manages it, players manage themselves', async () => {
-  await assertFails(updateDoc(doc(bob, 'party/p1'), { isStarted: true }));
-  await assertSucceeds(updateDoc(doc(ada, 'party/p1'), { isStarted: true }));
-  await assertFails(setDoc(doc(bob, 'party/p2'), { hostId: 'ada' }));
+test('party: the host restarts it, players get ready, functions do the rest', async () => {
+  await assertFails(updateDoc(doc(bob, 'party/p1'), { isStarted: false }));
+  await assertSucceeds(updateDoc(doc(ada, 'party/p1'), { isStarted: false }));
+  await assertFails(updateDoc(doc(ada, 'party/p1'), { isStarted: true }));
+  await assertFails(updateDoc(doc(ada, 'party/p1'), { isStarted: false, maxMembers: 99 }));
+  await assertFails(setDoc(doc(bob, 'party/p2'), { hostId: 'bob' }));
+  await assertFails(deleteDoc(doc(ada, 'party/p1')));
+
   await assertSucceeds(updateDoc(doc(bob, 'party_member/bob'), { isReady: true }));
-  await assertFails(updateDoc(doc(ada, 'party_member/bob'), { score: 0 }));
-  await assertFails(deleteDoc(doc(bob, 'party_member/ada')));
-  await assertSucceeds(deleteDoc(doc(ada, 'party_member/bob'))); // kick
-  await assertSucceeds(deleteDoc(doc(ada, 'party_member/bob'))); // already gone
+  await assertFails(updateDoc(doc(bob, 'party_member/bob'), { isReady: 'yes' }));
+  await assertFails(updateDoc(doc(bob, 'party_member/bob'), { isReady: false, score: 100 }));
+  await assertFails(updateDoc(doc(ada, 'party_member/bob'), { isReady: true }));
+  await assertFails(deleteDoc(doc(bob, 'party_member/bob')));
 });
 
-test('closing a party deletes it, then its members', async () => {
-  await assertFails(deleteDoc(doc(bob, 'party/p1')));
-  await assertSucceeds(deleteDoc(doc(ada, 'party/p1')));
-  await assertSucceeds(deleteDoc(doc(ada, 'party_member/bob')));
-  await assertSucceeds(deleteDoc(doc(ada, 'party_member/orphan')));
+test('private parties are only for their players', async () => {
+  const eve = env.authenticatedContext('eve').firestore();
+  const parties = (db, field, value) => getDocs(query(collection(db, 'party'), where(field, '==', value)));
+  await assertSucceeds(getDoc(doc(ada, 'party/private'))); // host
+  await assertSucceeds(getDoc(doc(eve, 'party/private'))); // player
+  await assertFails(getDoc(doc(bob, 'party/private')));
+  await assertSucceeds(getDoc(doc(bob, 'party/p1')));
+  await assertSucceeds(getDoc(doc(bob, 'party/closed')));
+
+  await assertSucceeds(parties(bob, 'isPublic', true));
+  await assertSucceeds(parties(ada, 'hostId', 'ada'));
+  await assertFails(parties(bob, 'isPublic', false));
+  await assertFails(parties(bob, 'hostId', 'ada'));
+  await assertFails(parties(bob, 'partyCode', 'abc234'));
+});
+
+test('correct answers are hidden from players', async () => {
+  for (const path of ['party_games/p1', 'party_answers/bob', 'party_answers/ada']) {
+    await assertFails(getDoc(doc(bob, path)));
+  }
 });
 
 test('avatars: own path, images only', async () => {
