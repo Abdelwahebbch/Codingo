@@ -10,6 +10,7 @@ import { geminiApiKey, generateJson } from './src/gemini.js';
 import { addMissions, learningPathSchema, toLearningPathRows } from './src/learning_path.js';
 import { countAiCall, runOnce, textArg } from './src/limits.js';
 import { missionRules, missionSchema, toMissionFields } from './src/missions.js';
+import * as party from './src/party.js';
 
 initializeApp();
 // The region must match CloudFunctions.region in the app.
@@ -296,28 +297,46 @@ export const deleteAccount = onCall({ timeoutSeconds: 300 }, async ({ auth }) =>
 
 // ------------------------------------------------------------------ party
 
-export const createPartyQuizzes = aiCall({ timeoutSeconds: 120 }, async (userId, args) => {
+/** A callable function for signed-in users, without AI. */
+const userCall = (handler) => onCall(async ({ auth, data: args }) => {
+  if (!auth) throw new HttpsError('unauthenticated', 'Sign in first');
+  return await handler(auth.uid, args ?? {}) ?? {};
+});
+
+export const createParty = userCall(party.createParty);
+export const joinParty = userCall(party.joinParty);
+export const leaveParty = userCall(party.leaveParty);
+export const kickPartyPlayer = userCall(party.kickPlayer);
+export const answerPartyQuestion = userCall(party.answerQuestion);
+export const finishPartyGame = userCall(party.finishGame);
+
+/** Writes the questions for the caller's party, then starts the game. */
+export const startPartyGame = aiCall({ timeoutSeconds: 120 }, async (userId, args) => {
   const partyId = textArg(args.partyId, 'partyId', 100);
   if (!/^\w+$/.test(partyId)) throw new HttpsError('invalid-argument', 'Bad partyId');
-  const party = await db.doc(`party/${partyId}`).get();
-  if (party.get('hostId') !== userId) {
-    throw new HttpsError('permission-denied', 'Only the host can prepare the quiz');
-  }
-  const rounds = Math.min(30, Math.max(1, Math.round(Number(args.rounds)) || 5));
+  const started = await runOnce(
+    `party_${partyId}`,
+    3,
+    () => party.startGame(userId, partyId, generateQuestions),
+  );
+  if (!started) throw new HttpsError('aborted', 'The quiz is already being prepared');
+  return started;
+});
 
+async function generateQuestions({ totalRounds, difficulty }) {
   const { questions } = await generateJson({
     instructions: `${TEACHER}
 Write a multiplayer quiz about programming and software engineering. Cover
 varied topics, not tied to one programming language. Players have seconds to
 answer: keep questions and options short. Exactly one option is correct.`,
-    prompt: `Write ${rounds} questions. Difficulty: ${data(textArg(args.difficulty, 'difficulty', 50))}`,
+    prompt: `Write ${totalRounds} questions. Difficulty: ${data(difficulty)}`,
     schema: {
       type: 'object',
       properties: {
         questions: {
           type: 'array',
-          minItems: rounds,
-          maxItems: rounds,
+          minItems: totalRounds,
+          maxItems: totalRounds,
           items: {
             type: 'object',
             properties: {
@@ -336,32 +355,16 @@ answer: keep questions and options short. Exactly one option is correct.`,
     },
   });
   const usable = questions.filter((q) => q.question && q.options?.length === 4
-    && q.correctIndex >= 0 && q.correctIndex < 4);
+    && Number.isInteger(q.correctIndex) && q.correctIndex >= 0 && q.correctIndex < 4);
   if (usable.length === 0) throw new Error('No usable question was generated');
+  return usable.map((q) => ({ ...q, category: q.category ?? '' }));
+}
 
-  // Replaces the questions of the previous game.
-  const previous = await db.collection('quizzes').where('partyId', '==', partyId).get();
-  const batch = db.batch();
-  previous.forEach((doc) => batch.delete(doc.ref));
-  usable.forEach((q, i) => {
-    // Row ids keep the same question order for every player.
-    batch.set(db.doc(`quizzes/${partyId}_${String(i + 1).padStart(2, '0')}`), {
-      partyId,
-      question: q.question,
-      options: q.options,
-      correct: q.correctIndex,
-      category: q.category,
-      createdAt: Timestamp.now(),
-    });
-  });
-  await batch.commit();
-  return { created: usable.length };
-});
+export const cleanUpParty = onDocumentDeleted(
+  'party/{partyId}',
+  ({ params }) => party.cleanUpParty(params.partyId),
+);
 
-/** Removes what is left of a closed party. */
-export const cleanUpParty = onDocumentDeleted('party/{partyId}', async ({ params }) => {
-  for (const table of ['quizzes', 'party_member']) {
-    const rows = await db.collection(table).where('partyId', '==', params.partyId).get();
-    await Promise.all(rows.docs.map((doc) => doc.ref.delete()));
-  }
+export const closeIdleParties = onSchedule('every 60 minutes', async () => {
+  logger.info(`Closed ${await party.closeIdleParties()} idle parties`);
 });
