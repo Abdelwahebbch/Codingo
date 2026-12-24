@@ -1,119 +1,53 @@
 import 'package:flutter/material.dart';
+import 'package:pfe_test/core/presentation/widgets/bits.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
-import 'package:provider/provider.dart';
+import 'package:pfe_test/features/profile/domain/entities/rank.dart';
 
-class RankWidget extends StatelessWidget {
-  const RankWidget({
-    super.key,
-    required this.elo,
-    required this.rank,
-    required this.showBar,
-    required this.height,
-    required this.width,
-  });
+/// The bug that stands for a rank.
+class RankImage extends StatelessWidget {
+  const RankImage({super.key, required this.rank, required this.size});
 
-  final int elo;
-  final int rank;
-  final bool showBar;
-  final double height;
-  final double width;
+  final Rank rank;
+  final double size;
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
-    final themeManager = Provider.of<ThemeManager>(context);
+  Widget build(BuildContext context) {
+    return Image.asset(
+      rank.image,
+      height: size,
+      width: size,
+      cacheHeight: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+      semanticLabel: rank.name,
+    );
+  }
+}
 
-    final isDark = themeManager.themeMode == ThemeMode.dark;
-    List<String> elos = [
-      "Iron 1",
-      "Iron 2",
-      "Iron 3",
-      "Bronze 1",
-      "Bronze 2",
-      "Bronze 3",
-      "Silver 1",
-      "Silver 2",
-      "Silver 3",
-      "Gold 1",
-      "Gold 2",
-      "Gold 3",
-      "Diamond 1",
-      "Diamond 2",
-      "Diamond 3",
-      "Ascendant 1",
-      "Ascendant 2",
-      "Ascendant 3",
-      "Immortal 1",
-      "Immortal 2",
-      "Immortal 3",
-      "Radiant"
-    ];
+/// The rank of a player and the way to the next one.
+class RankProgress extends StatelessWidget {
+  const RankProgress({super.key, required this.elo});
 
-    int index = (elo < 2200) ? (elo) ~/ 100 : 22;
-    index = (index < 1) ? 1 : index;
-    String image = "assets/icon/$index.png";
+  final int elo;
+
+  @override
+  Widget build(BuildContext context) {
+    final rank = Rank.fromElo(elo);
+    final textTheme = context.theme.textTheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Image.asset(
-          image,
-          height: height,
-          width: width,
-          cacheHeight:
-              (height * MediaQuery.devicePixelRatioOf(context)).round(),
+        RankImage(rank: rank, size: 150),
+        const SizedBox(height: 8),
+        Text(rank.name, style: textTheme.headlineMedium),
+        const SizedBox(height: 14),
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: rank.progress(elo)),
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeOutQuart,
+          builder: (context, value, _) => Bits(value: value, size: 20),
         ),
-        if (showBar)
-          Center(
-              child: Text(
-            elos[index - 1],
-            style: TextStyle(
-                fontSize: 30, color: isDark ? Colors.white : Colors.black87),
-          )),
-        if (showBar)
-          const SizedBox(
-            height: 20,
-          ),
-        if (index < 22 && showBar)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: (elo % 100) / 100,
-              backgroundColor: isDark
-                  ? Colors.white.withValues(alpha: 0.2)
-                  : const Color.fromARGB(255, 168, 168, 168),
-              valueColor: AlwaysStoppedAnimation<Color>(
-                  isDark ? Colors.white : Colors.black87),
-              minHeight: 10,
-            ),
-          ),
-        if (index < 22 && showBar)
-          Padding(
-            padding: const EdgeInsets.only(left: 10.0, right: 10, top: 5),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  "Elo Progress",
-                  style:
-                      TextStyle(color: isDark ? Colors.white : Colors.black87),
-                ),
-                Text("${elo % 100}/100",
-                    style: TextStyle(
-                        color: isDark ? Colors.white : Colors.black87)),
-              ],
-            ),
-          ),
-        if (index > 21 && showBar)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text("Top #$rank",
-                  style: TextStyle(
-                      color: isDark ? Colors.white : Colors.black87,
-                      fontSize: 30)),
-            ],
-          )
+        const SizedBox(height: 10),
+        Text(rank.describe(elo),
+            textAlign: TextAlign.center, style: textTheme.bodyMedium),
       ],
     );
   }
