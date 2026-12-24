@@ -121,13 +121,7 @@ class ProfileScreen extends StatelessWidget {
                   Text('Elo rank', style: textTheme.titleLarge),
                   const SizedBox(height: 16),
                   Center(
-                    child: RankWidget(
-                      elo: progress.elo,
-                      rank: progress.rank,
-                      showBar: true,
-                      height: 110,
-                      width: 110,
-                    ),
+                    child: RankProgress(elo: progress.elo),
                   ),
                 ],
               ),

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:pfe_test/core/presentation/animations/pressable.dart';
+import 'package:pfe_test/core/presentation/widgets/bits.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/learning_path/presentation/screens/learning_path_screen.dart';
+import 'package:pfe_test/features/profile/domain/entities/rank.dart';
 import 'package:pfe_test/features/profile/domain/entities/user_progress.dart';
 import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
 import 'package:pfe_test/features/profile/presentation/widgets/rank_widget.dart';
@@ -37,6 +39,7 @@ class ProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final progress = user.progressToNextLevel.clamp(0.0, 1.0);
+    final rank = Rank.fromElo(user.elo);
     return Pressable(
       onTap: () => _openLearningPath(context),
       child: Container(
@@ -120,13 +123,12 @@ class ProgressCard extends StatelessWidget {
                         ),
                         Column(
                           children: [
-                            RankWidget(
-                              elo: user.elo,
-                              rank: user.rank,
-                              showBar: false,
-                              height: 64,
-                              width: 64,
-                            ),
+                            RankImage(rank: rank, size: 92),
+                            const SizedBox(height: 4),
+                            Text(rank.name,
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800)),
                             const SizedBox(height: 6),
                             if (user.rank > 0)
                               _Chip(
@@ -147,7 +149,7 @@ class ProgressCard extends StatelessWidget {
                       builder: (context, value, _) => Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _GlowBar(value: value),
+                          Bits(value: value, size: 20, onBrand: true),
                           const SizedBox(height: 10),
                           Row(
                             children: [
@@ -222,38 +224,6 @@ class _Ring extends StatelessWidget {
         shape: BoxShape.circle,
         border: Border.all(
             color: Colors.white.withValues(alpha: opacity), width: 22),
-      ),
-    );
-  }
-}
-
-class _GlowBar extends StatelessWidget {
-  const _GlowBar({required this.value});
-  final double value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 10,
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      alignment: Alignment.centerLeft,
-      child: FractionallySizedBox(
-        widthFactor: value.clamp(0.0, 1.0),
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.white.withValues(alpha: 0.6),
-                blurRadius: 8,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

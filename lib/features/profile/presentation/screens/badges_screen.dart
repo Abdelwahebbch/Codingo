@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
+import 'package:pfe_test/core/presentation/widgets/bits.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/profile/domain/entities/user_progress.dart';
 import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
@@ -117,24 +118,8 @@ class _SummaryCard extends StatelessWidget {
         curve: Curves.easeOutCubic,
         builder: (context, value, _) => Row(
           children: [
-            SizedBox(
-              height: 72,
-              width: 72,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CircularProgressIndicator(
-                    value: value,
-                    strokeWidth: 7,
-                    strokeCap: StrokeCap.round,
-                    color: Colors.white,
-                    backgroundColor: Colors.white.withValues(alpha: 0.2),
-                  ),
-                  const Icon(Icons.emoji_events_rounded,
-                      size: 34, color: Colors.white),
-                ],
-              ),
-            ),
+            const Icon(Icons.emoji_events_rounded,
+                size: 56, color: Colors.white),
             const SizedBox(width: 20),
             Expanded(
               child: Column(
@@ -148,6 +133,8 @@ class _SummaryCard extends StatelessWidget {
                   Text('Badges unlocked',
                       style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.8))),
+                  const SizedBox(height: 10),
+                  Bits(value: value, count: total, size: 18, onBrand: true),
                 ],
               ),
             ),
@@ -348,16 +335,7 @@ class _ProgressList extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(
-                            value: v,
-                            minHeight: 8,
-                            color: value >= 1
-                                ? AppTheme.successColor
-                                : badge.color,
-                          ),
-                        ),
+                        Bits(value: v),
                       ],
                     ),
                   ),
