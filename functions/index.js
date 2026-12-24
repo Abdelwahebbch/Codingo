@@ -6,6 +6,8 @@ import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { deleteUserAccount } from './src/account.js';
+import * as centres from './src/centres.js';
+import * as classes from './src/classes.js';
 import { geminiApiKey, generateJson } from './src/gemini.js';
 import { addMissions, learningPathSchema, toLearningPathRows } from './src/learning_path.js';
 import { countAiCall, runOnce, textArg } from './src/limits.js';
@@ -367,4 +369,27 @@ export const cleanUpParty = onDocumentDeleted(
 
 export const closeIdleParties = onSchedule('every 60 minutes', async () => {
   logger.info(`Closed ${await party.closeIdleParties()} idle parties`);
+});
+
+// ------------------------------------------------------- training centres
+
+export const createCentre = userCall(centres.createCentre);
+export const inviteTeacher = userCall(centres.inviteTeacher);
+export const acceptInvite = userCall(centres.acceptInvite);
+export const removeTeacher = userCall(centres.removeTeacher);
+export const transferClass = userCall(centres.transferClass);
+
+export const saveClass = userCall(classes.saveClass);
+export const archiveClass = userCall(classes.archiveClass);
+export const setClassCode = userCall(classes.setClassCode);
+export const previewClass = userCall(classes.previewClass);
+export const joinClass = userCall(classes.joinClass);
+export const leaveClass = userCall(classes.leaveClass);
+export const removeStudent = userCall(classes.removeStudent);
+
+export const cleanUpClasses = onSchedule('every 24 hours', async () => {
+  const [deleted, invites] = await Promise.all([
+    classes.deleteExpiredClasses(), centres.deleteExpiredInvites(),
+  ]);
+  logger.info(`Deleted ${deleted} classes without a teacher and ${invites} old invites`);
 });

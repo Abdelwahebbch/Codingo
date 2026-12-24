@@ -1,10 +1,12 @@
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, Filter, getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
+import { leaveCentres } from './centres.js';
 import { leaveParty } from './party.js';
 
 /** Collections whose rows have the user's id as their own id. */
-const OWN_ROWS = ['user_profiles', 'user_goals', 'learning_paths', 'ai_usage', 'party_member', 'party_answers'];
+const OWN_ROWS = ['user_profiles', 'user_goals', 'learning_paths', 'ai_usage', 'party_member', 'party_answers',
+  'class_join_attempts'];
 
 /** Collections whose rows name their owner in a field. */
 const OWNED_ROWS = {
@@ -14,6 +16,7 @@ const OWNED_ROWS = {
   learning_path_missions: 'learningPathId',
   user_devices: 'userId',
   feedbacks: 'userid',
+  class_members: 'uid',
 };
 
 const LOCKS = ['daily', 'path'];
@@ -49,6 +52,7 @@ export async function deleteUserAccount(userId) {
   const db = getFirestore();
   await waitForGenerations(db, userId);
   await leaveParty(userId);
+  await leaveCentres(userId);
 
   const [games, ...owned] = await Promise.all([
     db.collection('party_history').where(Filter.or(

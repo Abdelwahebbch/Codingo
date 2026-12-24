@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { deleteUserAccount } from '../src/account.js';
 
@@ -25,6 +25,9 @@ const rowsOf = (uid) => ({
   [`feedbacks/f-${uid}`]: { userid: uid },
   [`party/p-${uid}`]: { hostId: uid },
   [`party_member/${uid}`]: { userId: uid, partyId: 'p' },
+  [`class_members/k_${uid}`]: { classId: 'k', uid, status: 'left', name: uid },
+  [`class_join_attempts/${uid}`]: { wrong: 1 },
+  [`centre_members/c_${uid}`]: { centreId: 'c', uid, name: uid, role: 'admin', joinedAt: Timestamp.now() },
 });
 
 test('deletes everything of one user and nothing of the others', async () => {
@@ -40,6 +43,10 @@ test('deletes everything of one user and nothing of the others', async () => {
     hoster_id: 'ada', partyName: "Ada's quiz", membersId: ['ada', 'bob'],
     partyMembers: [player('ada'), player('bob')],
   });
+  // The first class goes to Bob, the second has nobody left.
+  const classes = ['shared', 'alone'].map((id) => db.doc(`classes/${id}`));
+  await classes[0].set({ centreId: 'c', teacherId: 'ada', teacherName: 'ada', archived: false, deleteAt: null });
+  await classes[1].set({ centreId: 'x', teacherId: 'ada', teacherName: 'ada', archived: false, deleteAt: null });
   // A generation is still running, and writes a mission before it ends.
   const lock = db.doc('generation_locks/daily_ada');
   await lock.set({});
@@ -54,7 +61,12 @@ test('deletes everything of one user and nothing of the others', async () => {
   for (const collection of await db.listCollections()) {
     for (const doc of (await collection.get()).docs) left.push(doc.ref.path);
   }
-  assert.deepEqual(left.sort(), [...Object.keys(rowsOf('bob')), 'party_history/g1'].sort());
+  assert.deepEqual(left.sort(), [...Object.keys(rowsOf('bob')), 'party_history/g1',
+    'classes/shared', 'classes/alone'].sort());
+  const [shared, alone] = (await db.getAll(...classes)).map((doc) => doc.data());
+  assert.deepEqual([shared.teacherId, shared.archived, shared.deleteAt], ['bob', false, null]);
+  assert.deepEqual([alone.teacherId, alone.teacherName, alone.archived], ['', '', true]);
+  assert.ok(alone.deleteAt.toMillis() > Date.now() + 29 * 24 * 3600 * 1000);
   const { hoster_id, partyName, membersId, partyMembers } = (await game.get()).data();
   assert.deepEqual({ hoster_id, partyName, membersId }, { hoster_id: '', partyName: '', membersId: ['bob'] });
   assert.equal(JSON.parse(partyMembers[0]).username, 'Deleted user');

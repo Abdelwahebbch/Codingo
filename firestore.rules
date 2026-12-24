@@ -100,7 +100,53 @@ service cloud.firestore {
       allow create: if isUser(request.resource.data.userid);
     }
 
-    // ai_usage, generation_locks, party_games and party_answers are only used
-    // by Cloud Functions.
+    // Training centres. Only Cloud Functions write these rows. Access follows
+    // the rows of centre_members, so it ends when the row is deleted.
+    function isInCentre(centreId) {
+      return exists(/databases/$(database)/documents/centre_members/$(centreId + '_' + request.auth.uid));
+    }
+    function isApproved(centreId) {
+      return get(/databases/$(database)/documents/centres/$(centreId)).data.status == 'approved';
+    }
+    function isCentreAdmin(centreId) {
+      return isInCentre(centreId) && isApproved(centreId)
+        && get(/databases/$(database)/documents/centre_members/$(centreId + '_' + request.auth.uid))
+          .data.role == 'admin';
+    }
+    // Its teacher, while they are in its approved centre, or an admin of it.
+    function managesClass(class) {
+      return (isUser(class.teacherId) && isInCentre(class.centreId) && isApproved(class.centreId))
+        || isCentreAdmin(class.centreId);
+    }
+    function isActiveStudent(classId) {
+      return get(/databases/$(database)/documents/class_members/$(classId + '_' + request.auth.uid))
+        .data.status == 'active';
+    }
+
+    match /centres/{centreId} {
+      allow get: if signedIn() && isInCentre(centreId);
+    }
+    match /centre_members/{id} {
+      allow read: if signedIn()
+        && (isUser(resource.data.uid) || isInCentre(resource.data.centreId));
+    }
+
+    // Basic information only, because students read it too.
+    match /classes/{classId} {
+      allow get: if signedIn() && (isActiveStudent(classId) || managesClass(resource.data));
+      allow list: if signedIn() && managesClass(resource.data);
+    }
+
+    // Teachers see the students who are in the class now, not former ones.
+    match /class_members/{id} {
+      allow read: if signedIn() && (
+        isUser(resource.data.uid)
+        || (resource.data.status == 'active' && managesClass(
+          get(/databases/$(database)/documents/classes/$(resource.data.classId)).data))
+      );
+    }
+
+    // ai_usage, generation_locks, party_games, party_answers, class_codes,
+    // centre_invites and class_join_attempts are only used by Cloud Functions.
   }
 }

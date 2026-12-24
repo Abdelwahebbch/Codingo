@@ -1,6 +1,6 @@
 // Run with: firebase emulators:exec --only firestore,storage "npm --prefix functions run test:rules"
 import { readFileSync } from 'node:fs';
-import { after, before, beforeEach, test } from 'node:test';
+import { after, before, beforeEach, describe, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import {
   collection, deleteDoc, doc, getCountFromServer, getDoc, getDocs, query, setDoc, updateDoc, where,
@@ -83,7 +83,8 @@ test('missions are listed and created per user', async () => {
 
 test('server-written rows cannot be created by clients', async () => {
   for (const path of ['learning_paths/bob', 'quizzes/q2', 'mission_templates/t', 'ai_usage/bob',
-    'generation_locks/x', 'party/p2', 'party_member/new', 'party_games/p1', 'party_answers/bob']) {
+    'generation_locks/x', 'centres/c9', 'centre_members/ok_bob', 'classes/k9', 'class_members/k1_bob',
+    'class_codes/ABCDEFG', 'centre_invites/ABCDEFG', 'class_join_attempts/bob', 'party/p2', 'party_member/new', 'party_games/p1', 'party_answers/bob']) {
     await assertFails(setDoc(doc(bob, path), { partyId: 'p1' }));
   }
 });
@@ -123,6 +124,122 @@ test('correct answers are hidden from players', async () => {
   for (const path of ['party_games/p1', 'party_answers/bob', 'party_answers/ada']) {
     await assertFails(getDoc(doc(bob, path)));
   }
+});
+
+describe('training centres', () => {
+  const db = (user) => env.authenticatedContext(user).firestore();
+  const list = (user, table, ...filters) => getDocs(query(
+    collection(db(user), table), ...filters.map(([field, value]) => where(field, '==', value)),
+  ));
+  const read = (user, path) => getDoc(doc(db(user), path));
+  const change = (path, data) => env.withSecurityRulesDisabled(
+    (context) => (data ? updateDoc(doc(context.firestore(), path), data) : deleteDoc(doc(context.firestore(), path))),
+  );
+
+  beforeEach(() => env.withSecurityRulesDisabled(async (context) => {
+    const member = (centreId, uid, role) => ({ centreId, uid, role, name: uid });
+    const student = (classId, uid, status) => ({ classId, uid, status, name: uid });
+    const rows = {
+      'centres/ok': { status: 'approved' },
+      'centres/other': { status: 'approved' },
+      'centres/new': { status: 'pending' },
+      'centre_members/ok_boss': member('ok', 'boss', 'admin'),
+      'centre_members/ok_tina': member('ok', 'tina', 'teacher'),
+      'centre_members/ok_tom': member('ok', 'tom', 'teacher'),
+      'centre_members/other_rival': member('other', 'rival', 'admin'),
+      'centre_members/new_pia': member('new', 'pia', 'admin'),
+      'classes/k1': { centreId: 'ok', teacherId: 'tina', archived: false },
+      'classes/k2': { centreId: 'new', teacherId: 'pia', archived: false },
+      'class_members/k1_sam': student('k1', 'sam', 'active'),
+      'class_members/k1_sue': student('k1', 'sue', 'active'),
+      'class_members/k1_gone': student('k1', 'gone', 'removed'),
+      'class_members/k2_sam': student('k2', 'sam', 'active'),
+      'class_codes/ABCDEFG': { classId: 'k1', active: true },
+      'centre_invites/HJKMNPQ': { centreId: 'ok' },
+      'class_join_attempts/sam': { wrong: 1 },
+    };
+    for (const [path, data] of Object.entries(rows)) await setDoc(doc(context.firestore(), path), data);
+  }));
+
+  const canManage = async (user, assertion) => {
+    await assertion(read(user, 'classes/k1'));
+    await assertion(read(user, 'class_members/k1_sam'));
+    await assertion(list(user, 'class_members', ['classId', 'k1'], ['status', 'active']));
+  };
+
+  test('a class is for its teacher and the admins of its centre', async () => {
+    await canManage('tina', assertSucceeds);
+    await canManage('boss', assertSucceeds);
+    await canManage('tom', assertFails); // another teacher
+    await canManage('rival', assertFails); // another centre
+    await canManage('bob', assertFails);
+    await assertSucceeds(list('tina', 'classes', ['centreId', 'ok'], ['teacherId', 'tina']));
+    await assertSucceeds(list('boss', 'classes', ['centreId', 'ok']));
+    await assertFails(list('tina', 'classes', ['centreId', 'ok']));
+    await assertFails(list('tom', 'classes', ['centreId', 'ok'], ['teacherId', 'tina']));
+    await assertFails(list('rival', 'classes', ['centreId', 'ok']));
+  });
+
+  test('a teacher who left the centre loses access at once', async () => {
+    await change('centre_members/ok_tina');
+    await canManage('tina', assertFails);
+    await assertFails(list('tina', 'classes', ['centreId', 'ok'], ['teacherId', 'tina']));
+    await assertFails(read('tina', 'centres/ok'));
+  });
+
+  test('a centre that is not approved gives no access to classes', async () => {
+    await assertSucceeds(read('pia', 'centres/new'));
+    await assertFails(read('pia', 'classes/k2'));
+    await assertFails(list('pia', 'classes', ['centreId', 'new']));
+    await assertFails(list('pia', 'class_members', ['classId', 'k2'], ['status', 'active']));
+    await change('centres/ok', { status: 'suspended' });
+    await canManage('tina', assertFails);
+    await canManage('boss', assertFails);
+  });
+
+  test('students read their class and their own membership only', async () => {
+    await assertSucceeds(read('sam', 'classes/k1'));
+    await assertSucceeds(read('sam', 'class_members/k1_sam'));
+    await assertSucceeds(list('sam', 'class_members', ['uid', 'sam']));
+    await assertFails(read('sam', 'class_members/k1_sue'));
+    await assertFails(list('sam', 'class_members', ['classId', 'k1'], ['status', 'active']));
+    await assertFails(list('sam', 'classes', ['centreId', 'ok']));
+    await assertFails(read('sam', 'centres/ok'));
+    await assertFails(read('sam', 'centre_members/ok_tina'));
+  });
+
+  test('a removed student and the teacher no longer see each other', async () => {
+    await assertFails(read('gone', 'classes/k1'));
+    await assertSucceeds(read('gone', 'class_members/k1_gone'));
+    await assertFails(read('tina', 'class_members/k1_gone'));
+    await assertFails(list('tina', 'class_members', ['classId', 'k1']));
+  });
+
+  test('only members see who is in a centre', async () => {
+    await assertSucceeds(list('tina', 'centre_members', ['centreId', 'ok']));
+    await assertSucceeds(list('bob', 'centre_members', ['uid', 'bob']));
+    await assertFails(list('rival', 'centre_members', ['centreId', 'ok']));
+    await assertFails(read('bob', 'centre_members/ok_tina'));
+  });
+
+  test('nobody gives themselves a role, a class or a membership', async () => {
+    await assertFails(setDoc(doc(db('tina'), 'centre_members/ok_bob'), { centreId: 'ok', uid: 'bob', role: 'admin' }));
+    await assertFails(setDoc(doc(db('bob'), 'centre_members/ok_bob'), { centreId: 'ok', uid: 'bob', role: 'admin' }));
+    await assertFails(updateDoc(doc(db('tina'), 'centre_members/ok_tina'), { role: 'admin' }));
+    await assertFails(updateDoc(doc(db('pia'), 'centres/new'), { status: 'approved' }));
+    await assertFails(updateDoc(doc(db('tina'), 'classes/k1'), { name: 'x' }));
+    await assertFails(updateDoc(doc(db('tom'), 'classes/k1'), { teacherId: 'tom' }));
+    await assertFails(updateDoc(doc(db('gone'), 'class_members/k1_gone'), { status: 'active' }));
+    await assertFails(deleteDoc(doc(db('sam'), 'class_members/k1_sam')));
+  });
+
+  test('codes, invites and counters are hidden from everyone', async () => {
+    for (const user of ['sam', 'tina', 'boss']) {
+      for (const path of ['class_codes/ABCDEFG', 'centre_invites/HJKMNPQ', 'class_join_attempts/sam']) {
+        await assertFails(read(user, path));
+      }
+    }
+  });
 });
 
 test('avatars: own path, images only', async () => {
