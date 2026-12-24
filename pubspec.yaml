@@ -1,6 +1,6 @@
 name: pfe_test
 description: A gamified AI tutor for software engineering.
-version: 3.1.1+21
+version: 3.1.2+23
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -63,26 +63,5 @@ flutter:
     - assets/icon/logo_point.png
     - assets/icon/logo_wordmark.png
     - assets/icon/google_logo.png
-    - assets/icon/1.png
-    - assets/icon/2.png
-    - assets/icon/3.png
-    - assets/icon/4.png
-    - assets/icon/5.png
-    - assets/icon/6.png
-    - assets/icon/7.png
-    - assets/icon/8.png
-    - assets/icon/9.png
-    - assets/icon/10.png
-    - assets/icon/11.png
-    - assets/icon/12.png
-    - assets/icon/13.png
-    - assets/icon/14.png
-    - assets/icon/15.png
-    - assets/icon/16.png
-    - assets/icon/17.png
-    - assets/icon/18.png
-    - assets/icon/19.png
-    - assets/icon/20.png
-    - assets/icon/21.png
-    - assets/icon/22.png
+    - assets/ranks/
  #   - assets/badges/
