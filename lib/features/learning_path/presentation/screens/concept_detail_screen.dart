@@ -6,6 +6,7 @@ import 'package:pfe_test/features/learning_path/domain/entities/learning_path.da
 import 'package:pfe_test/features/missions/domain/entities/mission.dart';
 import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
+import 'package:pfe_test/core/presentation/widgets/bits.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/missions/presentation/widgets/mission_tile.dart';
 import 'package:pfe_test/features/missions/presentation/screens/mission_detail_screen.dart';
@@ -170,11 +171,7 @@ class _ConceptDetailScreenState extends State<ConceptDetailScreen> {
                             tween: Tween(begin: 0, end: value),
                             duration: const Duration(milliseconds: 500),
                             curve: Curves.easeOutCubic,
-                            builder: (context, v, _) => ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: LinearProgressIndicator(
-                                  value: v, minHeight: 10, color: color),
-                            ),
+                            builder: (context, v, _) => Bits(value: v, size: 18),
                           ),
                           if (concept.startedAt != null) ...[
                             const SizedBox(height: 14),

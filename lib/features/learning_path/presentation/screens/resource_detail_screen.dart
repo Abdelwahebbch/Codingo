@@ -4,6 +4,7 @@ import 'package:pfe_test/features/learning_path/presentation/utils/learning_reso
 import 'package:url_launcher/url_launcher.dart';
 import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
+import 'package:pfe_test/core/presentation/widgets/bits.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/learning_path/presentation/widgets/resource_browser.dart';
 
@@ -280,16 +281,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                         tween: Tween(end: _completionPercentage / 100),
                         duration: const Duration(milliseconds: 450),
                         curve: Curves.easeOutCubic,
-                        builder: (context, v, _) => ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(
-                            value: v,
-                            minHeight: 10,
-                            color: _completionPercentage == 100
-                                ? AppTheme.successColor
-                                : AppTheme.primaryColor,
-                          ),
-                        ),
+                        builder: (context, v, _) => Bits(value: v, size: 18),
                       ),
                       AnimatedSize(
                         duration: const Duration(milliseconds: 300),
