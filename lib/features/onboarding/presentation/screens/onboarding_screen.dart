@@ -4,6 +4,7 @@ import 'package:pfe_test/features/onboarding/presentation/screens/language_selec
 import 'package:provider/provider.dart';
 import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
+import 'package:pfe_test/core/presentation/widgets/bits.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/onboarding/domain/entities/onboarding_question.dart';
 import 'package:pfe_test/features/dashboard/presentation/screens/dashboard_screen.dart';
@@ -192,23 +193,8 @@ class _SmartOnboardingScreenState extends State<OnboardingScreen> {
                   tween: Tween(end: progress),
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeOutCubic,
-                  builder: (context, value, _) => Container(
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: context.colors.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      widthFactor: value,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: AppTheme.brandGradient,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                    ),
-                  ),
+                  builder: (context, value, _) =>
+                      Bits(value: value, count: totalSteps, size: 18),
                 ),
                 const SizedBox(height: 32),
                 Expanded(
