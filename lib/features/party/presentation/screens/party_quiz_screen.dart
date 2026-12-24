@@ -9,6 +9,7 @@ import 'package:pfe_test/features/party/presentation/providers/party_provider.da
 import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
 import 'package:pfe_test/core/presentation/animations/pressable.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
+import 'package:pfe_test/core/presentation/widgets/bits.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'package:provider/provider.dart';
@@ -211,7 +212,11 @@ class _PartyQuizScreenState extends State<PartyQuizScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                _RoundProgress(current: _currentRound, total: _totalRounds),
+                // One square per round.
+                Bits(
+                    value: _currentRound / _totalRounds,
+                    count: _totalRounds,
+                    size: 18),
                 const SizedBox(height: 20),
                 Center(
                   child: _CountdownRing(
@@ -409,37 +414,6 @@ class _OptionTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// One segment per round; finished rounds are filled.
-class _RoundProgress extends StatelessWidget {
-  const _RoundProgress({required this.current, required this.total});
-  final int current;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var i = 1; i <= total; i++) ...[
-          if (i > 1) const SizedBox(width: 6),
-          Expanded(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 400),
-              curve: Curves.easeOutCubic,
-              height: 6,
-              decoration: BoxDecoration(
-                gradient: i <= current ? AppTheme.brandGradient : null,
-                color:
-                    i <= current ? null : context.colors.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(6),
-              ),
-            ),
-          ),
-        ],
-      ],
     );
   }
 }
