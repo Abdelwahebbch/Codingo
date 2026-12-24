@@ -6,6 +6,7 @@ import 'package:pfe_test/features/party/domain/entities/entity_change.dart';
 import 'package:pfe_test/features/party/presentation/providers/party_provider.dart';
 import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
+import 'package:pfe_test/core/presentation/widgets/bits.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 import 'package:pfe_test/features/party/presentation/utils/party_ui.dart';
@@ -295,14 +296,7 @@ class _PartyJoinScreenState extends State<PartyJoinScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: fill.clamp(0.0, 1.0),
-              minHeight: 5,
-              color: party.isFull ? AppTheme.errorColor : AppTheme.accentColor,
-            ),
-          ),
+          Bits(value: fill, count: party.maxMembers),
           const SizedBox(height: 12),
           Row(
             children: [
