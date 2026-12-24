@@ -6,6 +6,7 @@ import 'package:pfe_test/features/learning_path/domain/entities/learning_path.da
 import 'package:pfe_test/features/learning_path/domain/entities/milestone.dart';
 import 'package:pfe_test/core/presentation/animations/fade_slide_in.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
+import 'package:pfe_test/core/presentation/widgets/bits.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 
 import 'concept_detail_screen.dart';
@@ -148,55 +149,33 @@ class _LearningPathScreenState extends State<LearningPathScreen>
             gradient: AppTheme.brandGradient,
             glowColor: AppTheme.primaryColor,
             padding: const EdgeInsets.all(22),
-            child: Row(
-              children: [
-                AnimatedBuilder(
-                  animation: _progressAnimation,
-                  builder: (context, _) => SizedBox(
-                    width: 112,
-                    height: 112,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        CircularProgressIndicator(
-                          value: _progressAnimation.value,
-                          strokeWidth: 10,
-                          strokeCap: StrokeCap.round,
+            child: AnimatedBuilder(
+              animation: _progressAnimation,
+              builder: (context, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Overall progress',
+                      style: TextStyle(
                           color: Colors.white,
-                          backgroundColor: Colors.white.withValues(alpha: 0.2),
-                        ),
-                        Center(
-                          child: Text(
-                            '${(_progressAnimation.value * 100).round()}%',
-                            style: const TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800)),
+                  Text(
+                    '${(_progressAnimation.value * 100).round()}%',
+                    style: const TextStyle(
+                      fontSize: 40,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
                     ),
                   ),
-                ),
-                const SizedBox(width: 20),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Overall progress',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 12),
-                      _heroStat('Completed', _path.totalConceptsCompleted),
-                      _heroStat('Remaining', _path.remainingConcepts),
-                      _heroStat('Total concepts', _path.totalConcepts),
-                    ],
-                  ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Bits(
+                      value: _progressAnimation.value, size: 20, onBrand: true),
+                  const SizedBox(height: 18),
+                  _heroStat('Completed', _path.totalConceptsCompleted),
+                  _heroStat('Remaining', _path.remainingConcepts),
+                  _heroStat('Total concepts', _path.totalConcepts),
+                ],
+              ),
             ),
           ),
         ),
@@ -314,7 +293,7 @@ class _LearningPathScreenState extends State<LearningPathScreen>
               overflow: TextOverflow.ellipsis,
               style: context.theme.textTheme.bodyMedium),
           const SizedBox(height: 12),
-          _AnimatedBar(value: nextConcept.completionPercentage),
+          _AnimatedBits(value: nextConcept.completionPercentage),
         ],
       ),
     );
@@ -443,8 +422,7 @@ class _LearningPathScreenState extends State<LearningPathScreen>
                     const SizedBox(height: 10),
                     Text(milestone.description, style: textTheme.bodySmall),
                     const SizedBox(height: 12),
-                    _AnimatedBar(
-                        value: milestone.completionPercentage, color: color),
+                    _AnimatedBits(value: milestone.completionPercentage),
                     if (relatedConcepts.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Wrap(
@@ -582,7 +560,7 @@ class _LearningPathScreenState extends State<LearningPathScreen>
               ],
             ),
             const SizedBox(height: 10),
-            _AnimatedBar(value: concept.completionPercentage, color: color),
+            _AnimatedBits(value: concept.completionPercentage),
           ],
         ),
       ),
@@ -651,11 +629,10 @@ class _EmojiBadge extends StatelessWidget {
   }
 }
 
-/// A rounded progress bar that fills when first shown.
-class _AnimatedBar extends StatelessWidget {
-  const _AnimatedBar({required this.value, this.color = AppTheme.primaryColor});
+/// Progress that fills up when first shown.
+class _AnimatedBits extends StatelessWidget {
+  const _AnimatedBits({required this.value});
   final double value;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -663,10 +640,7 @@ class _AnimatedBar extends StatelessWidget {
       tween: Tween(begin: 0, end: value.isNaN ? 0 : value.clamp(0.0, 1.0)),
       duration: const Duration(milliseconds: 500),
       curve: Curves.easeOutCubic,
-      builder: (context, v, _) => ClipRRect(
-        borderRadius: BorderRadius.circular(6),
-        child: LinearProgressIndicator(value: v, minHeight: 7, color: color),
-      ),
+      builder: (context, v, _) => Bits(value: v),
     );
   }
 }
