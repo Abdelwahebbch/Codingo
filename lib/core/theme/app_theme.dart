@@ -12,6 +12,11 @@ class AppTheme {
   static const warningColor = Color(0xFFFFB020);
   static const errorColor = Color(0xFFFF5470);
 
+  /// The amber square of the logo. Only used for progress.
+  static const bitColor = Color(0xFFFFB51F);
+  static const bitEmptyDark = Color(0xFF39427F);
+  static const bitEmptyLight = Color(0xFFCFD2EE);
+
   // Dark surfaces (kept under their old names for existing screens).
   static const backgroundColor = Color(0xFF11131C);
   static const cardColor = Color(0xFF1C1F2E);
