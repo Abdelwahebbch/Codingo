@@ -27,6 +27,9 @@ const rowsOf = (uid) => ({
   [`party_member/${uid}`]: { userId: uid, partyId: 'p' },
   [`class_members/k_${uid}`]: { classId: 'k', uid, status: 'left', name: uid },
   [`class_join_attempts/${uid}`]: { wrong: 1 },
+  [`class_assignments/m_${uid}`]: { classId: 'k', uid },
+  [`class_ai_usage/student_k_${uid}`]: { classId: 'k', uid },
+  [`class_course_texts/d_${uid}`]: { classId: 'k' },
   [`centre_members/c_${uid}`]: { centreId: 'c', uid, name: uid, role: 'admin', joinedAt: Timestamp.now() },
 });
 
@@ -47,6 +50,12 @@ test('deletes everything of one user and nothing of the others', async () => {
   const classes = ['shared', 'alone'].map((id) => db.doc(`classes/${id}`));
   await classes[0].set({ centreId: 'c', teacherId: 'ada', teacherName: 'ada', archived: false, deleteAt: null });
   await classes[1].set({ centreId: 'x', teacherId: 'ada', teacherName: 'ada', archived: false, deleteAt: null });
+  // Courses keep their concepts, but neither the file nor its text.
+  const course = db.doc('class_courses/d_ada');
+  await course.set({ classId: 'k', uploadedBy: 'ada', filePath: 'courses/c/ada/d_ada', concepts: ['x'] });
+  await bucket.file('courses/c/ada/d_ada').save('file');
+  const targeted = db.doc('class_missions/t');
+  await targeted.set({ classId: 'k', targets: ['ada', 'bob'] });
   // A generation is still running, and writes a mission before it ends.
   const lock = db.doc('generation_locks/daily_ada');
   await lock.set({});
@@ -62,7 +71,10 @@ test('deletes everything of one user and nothing of the others', async () => {
     for (const doc of (await collection.get()).docs) left.push(doc.ref.path);
   }
   assert.deepEqual(left.sort(), [...Object.keys(rowsOf('bob')), 'party_history/g1',
-    'classes/shared', 'classes/alone'].sort());
+    'classes/shared', 'classes/alone', 'class_courses/d_ada', 'class_missions/t'].sort());
+  assert.deepEqual((await course.get()).data(), { classId: 'k', uploadedBy: '', filePath: null, concepts: ['x'] });
+  assert.deepEqual((await bucket.file('courses/c/ada/d_ada').exists()), [false]);
+  assert.deepEqual((await targeted.get()).get('targets'), ['bob']);
   const [shared, alone] = (await db.getAll(...classes)).map((doc) => doc.data());
   assert.deepEqual([shared.teacherId, shared.archived, shared.deleteAt], ['bob', false, null]);
   assert.deepEqual([alone.teacherId, alone.teacherName, alone.archived], ['', '', true]);

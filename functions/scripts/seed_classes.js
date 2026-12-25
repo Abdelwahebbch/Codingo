@@ -4,6 +4,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { createCentre } from '../src/centres.js';
+import { createClassMissions, publishClassMissions, saveSession } from '../src/class_missions.js';
 import { joinClass, saveClass, setClassCode } from '../src/classes.js';
 
 const PROJECT = 'demo-codingo';
@@ -47,6 +48,51 @@ await Promise.all(STUDENTS.map(async (name, i) => {
   const { status } = await joinClass(uid, { code, name });
   if (status !== 'joined') throw new Error(`${name} could not join: ${status}`);
 }));
+
+// A course that was read already, with one mission to check and two published.
+const courseId = 'seeded-course';
+const PAGES = [
+  'La boucle for répète son bloc pour chaque élément. range(3) donne les nombres 0, 1 et 2, jamais 3.',
+  'Une liste garde ses éléments dans l’ordre. Le premier élément a l’indice 0.',
+];
+await db.doc(`class_course_texts/${courseId}`).set({ classId, pages: PAGES });
+await db.doc(`class_courses/${courseId}`).set({
+  classId, title: 'Boucles et listes', type: 'pdf', filePath: null, fileHash: '', uploadedBy: teacher,
+  status: 'ready', error: null, isCut: false, pageCount: PAGES.length,
+  concepts: [
+    { id: 'c1', name: 'Boucle for et range', description: 'Répéter un bloc, et les nombres que donne range.', pages: [1] },
+    { id: 'c2', name: 'Listes et indices', description: 'Lire un élément d’une liste par son indice.', pages: [2] },
+  ],
+  misconceptions: [{ id: 'm1', label: 'compte la borne de fin' }, { id: 'm2', label: 'commence à compter à 1' }],
+  createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+});
+const { sessionId } = await saveSession(teacher, {
+  classId, title: 'Séance 1 : les boucles', date: new Date().toISOString().slice(0, 10),
+});
+const base = {
+  difficulty: 2, initialCode: '', expectedOutput: '', options: [], correctOptions: [], orderedItems: [],
+  sampleSolution: '', wrongOptions: [], passage: 'range(3) donne les nombres 0, 1 et 2, jamais 3.',
+  hints: ['Par quel nombre range commence-t-il ?', 'La borne de fin est-elle comprise ?'],
+  explanation: 'range commence à 0 et s’arrête juste avant sa borne de fin.',
+};
+const missions = [
+  { ...base, type: 'singleChoice', title: 'Les nombres de range', description: 'Quels nombres donne range(3) ?',
+    options: ['de 0 à 2', 'de 1 à 3', 'de 0 à 3'], correctOptions: ['de 0 à 2'],
+    wrongOptions: [
+      { option: 'de 1 à 3', misconception: 'commence à compter à 1' },
+      { option: 'de 0 à 3', misconception: 'compte la borne de fin' },
+    ] },
+  { ...base, type: 'test', title: 'Une petite boucle', description: 'Qu’affiche ce programme ?',
+    initialCode: 'total = 0\nfor n in range(4):\n    total = total + n\nprint(total)', expectedOutput: '6' },
+  { ...base, type: 'debug', title: 'De 1 à 5', description: 'Ce programme doit afficher les nombres de 1 à 5. Corrigez-le.',
+    initialCode: 'for n in range(1, 5):\n    print(n)', sampleSolution: 'for n in range(1, 6):\n    print(n)' },
+];
+await createClassMissions(teacher, {
+  classId, sessionId, courseId, conceptIds: ['c1'], count: missions.length, difficulty: 2,
+  types: missions.map(({ type }) => type), language: 'fr',
+}, async () => ({ missions }));
+const ready = (await db.collection('class_missions').get()).docs.filter((doc) => doc.get('type') !== 'debug');
+await publishClassMissions(teacher, { classId, missionIds: ready.map(({ id }) => id) });
 
 console.log(`Class "Python du samedi" with ${STUDENTS.length} students, code ${code}.
 Teacher: teacher@example.com, a student: amine@example.com, password ${PASSWORD}`);

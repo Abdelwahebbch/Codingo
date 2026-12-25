@@ -4,6 +4,8 @@ import {
   centreMemberDoc, codeArg, idArg, nameArg, randomCode, requireCentreMember, requireClassTeacher,
   requireRoomForClass, withCodeLimit,
 } from './centres.js';
+import { planAssignments } from './class_missions.js';
+import { deleteFile } from './courses.js';
 
 /*
  * classes/{id}                   basic information, also readable by its students
@@ -12,7 +14,8 @@ import {
  */
 
 /** Collections with a classId, which go when their class is deleted. */
-const CLASS_ROWS = ['class_codes', 'class_members'];
+const CLASS_ROWS = ['class_codes', 'class_members', 'class_sessions', 'class_course_texts', 'class_missions',
+  'class_mission_keys', 'class_assignments', 'class_ai_usage'];
 
 const LANGUAGES = ['Python', 'JavaScript', 'Dart', 'Java', 'C++'];
 const LEVELS = ['beginner', 'intermediate', 'advanced'];
@@ -159,25 +162,32 @@ export function joinClass(uid, args) {
   return withCodeLimit(uid, async (t) => {
     const { status, found, member } = await findClass(t, db, uid, args.code);
     if (status !== 'open') return { result: { status, ...(found && { classId: found.id }) } };
+    const assign = await planAssignments(t, found.id, uid);
     return {
       result: { status: 'joined', classId: found.id },
-      write: () => t.set(member.ref, {
-        classId: found.id,
-        uid,
-        name,
-        status: 'active',
-        joinedAt: FieldValue.serverTimestamp(),
-        endedAt: null,
-      }),
+      write: () => {
+        t.set(member.ref, {
+          classId: found.id,
+          uid,
+          name,
+          status: 'active',
+          joinedAt: FieldValue.serverTimestamp(),
+          endedAt: null,
+        });
+        assign();
+      },
     };
   });
 }
 
-/** Ends a membership. The rules hide an ended one from the teacher. */
+/** Ends a membership, and hides it and the student's work from the teacher. */
 async function endMembership(t, db, classId, uid, status) {
   const member = await t.get(memberDoc(db, classId, uid));
   if (member.get('status') !== 'active') return;
+  const work = await t.get(db.collection('class_assignments')
+    .where('classId', '==', classId).where('uid', '==', uid));
   t.update(member.ref, { status, endedAt: FieldValue.serverTimestamp() });
+  work.forEach((doc) => t.update(doc.ref, { hidden: true }));
 }
 
 export async function leaveClass(uid, args) {
@@ -222,7 +232,10 @@ export async function deleteExpiredClasses(now = Date.now()) {
 
 async function deleteClassRows(classId) {
   const db = getFirestore();
+  const courses = await db.collection('class_courses').where('classId', '==', classId).get();
+  await Promise.all(courses.docs.map((doc) => deleteFile(doc.get('filePath'))));
   const writer = db.bulkWriter();
+  courses.forEach((doc) => writer.delete(doc.ref));
   for (const table of CLASS_ROWS) {
     const rows = await db.collection(table).where('classId', '==', classId).select().get();
     rows.forEach((doc) => writer.delete(doc.ref));

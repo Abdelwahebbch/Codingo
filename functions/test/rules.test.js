@@ -1,4 +1,4 @@
-// Run with: firebase emulators:exec --only firestore,storage "npm --prefix functions run test:rules"
+// Run with: firebase emulators:exec --only firestore,storage --project demo-rules "npm --prefix functions run test:rules"
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -84,7 +84,9 @@ test('missions are listed and created per user', async () => {
 test('server-written rows cannot be created by clients', async () => {
   for (const path of ['learning_paths/bob', 'quizzes/q2', 'mission_templates/t', 'ai_usage/bob',
     'generation_locks/x', 'centres/c9', 'centre_members/ok_bob', 'classes/k9', 'class_members/k1_bob',
-    'class_codes/ABCDEFG', 'centre_invites/ABCDEFG', 'class_join_attempts/bob', 'party/p2', 'party_member/new', 'party_games/p1', 'party_answers/bob']) {
+    'class_codes/ABCDEFG', 'centre_invites/ABCDEFG', 'class_join_attempts/bob',
+    'class_sessions/x', 'class_courses/x', 'class_course_texts/x', 'class_missions/x', 'class_mission_keys/x',
+    'class_assignments/x_bob', 'class_ai_usage/x', 'party/p2', 'party_member/new', 'party_games/p1', 'party_answers/bob']) {
     await assertFails(setDoc(doc(bob, path), { partyId: 'p1' }));
   }
 });
@@ -157,6 +159,15 @@ describe('training centres', () => {
       'class_codes/ABCDEFG': { classId: 'k1', active: true },
       'centre_invites/HJKMNPQ': { centreId: 'ok' },
       'class_join_attempts/sam': { wrong: 1 },
+      'class_sessions/s1': { classId: 'k1' },
+      'class_courses/d1': { classId: 'k1' },
+      'class_course_texts/d1': { classId: 'k1' },
+      'class_missions/draft': { classId: 'k1', sessionId: 's1', status: 'draft' },
+      'class_missions/open': { classId: 'k1', sessionId: 's1', status: 'published' },
+      'class_mission_keys/open': { classId: 'k1', solution: 'x' },
+      'class_assignments/open_sam': { classId: 'k1', uid: 'sam', hidden: false },
+      'class_assignments/open_sue': { classId: 'k1', uid: 'sue', hidden: false },
+      'class_assignments/open_gone': { classId: 'k1', uid: 'gone', hidden: true },
     };
     for (const [path, data] of Object.entries(rows)) await setDoc(doc(context.firestore(), path), data);
   }));
@@ -220,6 +231,56 @@ describe('training centres', () => {
     await assertSucceeds(list('bob', 'centre_members', ['uid', 'bob']));
     await assertFails(list('rival', 'centre_members', ['centreId', 'ok']));
     await assertFails(read('bob', 'centre_members/ok_tina'));
+  });
+
+  test('students get their own missions, never a draft, a key or the work of others', async () => {
+    await assertSucceeds(list('sam', 'class_assignments', ['classId', 'k1'], ['uid', 'sam']));
+    await assertSucceeds(read('sam', 'class_sessions/s1'));
+    for (const path of ['class_missions/draft', 'class_missions/open', 'class_mission_keys/open', 'class_courses/d1',
+      'class_course_texts/d1', 'class_assignments/open_sue']) await assertFails(read('sam', path));
+    await assertFails(list('sam', 'class_assignments', ['classId', 'k1']));
+    await assertFails(list('sam', 'class_missions', ['classId', 'k1'], ['status', 'published']));
+    await assertFails(updateDoc(doc(db('sam'), 'class_assignments/open_sam'), { solvedAt: 1 }));
+    // After a removal, not even the own copy.
+    await assertFails(read('gone', 'class_assignments/open_gone'));
+    await assertFails(read('gone', 'class_sessions/s1'));
+  });
+
+  test('teachers read the missions and work of their class, except keys and former students', async () => {
+    const reads = (user, assertion) => Promise.all([
+      assertion(list(user, 'class_missions', ['classId', 'k1'], ['sessionId', 's1'])),
+      assertion(list(user, 'class_courses', ['classId', 'k1'])),
+      assertion(list(user, 'class_sessions', ['classId', 'k1'])),
+      assertion(list(user, 'class_assignments', ['classId', 'k1'], ['hidden', false])),
+    ]);
+    await reads('tina', assertSucceeds);
+    await reads('boss', assertSucceeds);
+    for (const user of ['tom', 'rival', 'bob']) await reads(user, assertFails);
+    for (const path of ['class_mission_keys/open', 'class_course_texts/d1', 'class_assignments/open_gone']) {
+      await assertFails(read('tina', path));
+    }
+    await assertFails(updateDoc(doc(db('tina'), 'class_missions/draft'), { status: 'published' }));
+    await change('centre_members/ok_tina');
+    await reads('tina', assertFails);
+  });
+
+  test('only teachers of an approved centre upload courses, in their own folder', async () => {
+    const PDF = 'application/pdf';
+    const upload = (user, path, contentType = PDF, size = 3) => uploadBytes(
+      ref(env.authenticatedContext(user).storage(), path), new Uint8Array(size), { contentType },
+    );
+    await assertSucceeds(upload('tina', 'courses/ok/tina/d1'));
+    await assertSucceeds(upload('tina', 'courses/ok/tina/d2', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'));
+    await assertFails(upload('tina', 'courses/ok/tina/d1')); // Nothing is replaced.
+    await assertFails(upload('tina', 'courses/ok/tom/d3'));
+    await assertFails(upload('tina', 'courses/other/tina/d3'));
+    await assertFails(upload('sam', 'courses/ok/sam/d3')); // A student.
+    await assertFails(upload('pia', 'courses/new/pia/d3')); // Not approved yet.
+    await assertFails(upload('tina', 'courses/ok/tina/d3', 'application/msword'));
+    await assertFails(upload('tina', 'courses/ok/tina/d3', PDF, 15 * 1024 * 1024));
+    await assertFails(getBytes(ref(env.authenticatedContext('tina').storage(), 'courses/ok/tina/d1')));
+    await change('centre_members/ok_tina');
+    await assertFails(upload('tina', 'courses/ok/tina/d4'));
   });
 
   test('nobody gives themselves a role, a class or a membership', async () => {

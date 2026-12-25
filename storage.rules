@@ -2,6 +2,21 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
+    // Courses, for current members of an approved centre. Only Cloud Functions
+    // read them. Uploading again to the same path also counts as "create", so
+    // the check for an existing file is what stops a replacement.
+    match /courses/{centreId}/{userId}/{courseId} {
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && resource == null
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType in [
+          'application/pdf',
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+        ]
+        && firestore.exists(/databases/(default)/documents/centre_members/$(centreId + '_' + userId))
+        && firestore.get(/databases/(default)/documents/centres/$(centreId)).data.status == 'approved';
+    }
     // Avatars are shown to other players.
     match /avatars/{userId} {
       allow read: if request.auth != null;

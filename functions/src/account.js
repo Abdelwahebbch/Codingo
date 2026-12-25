@@ -2,6 +2,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, Filter, getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { leaveCentres } from './centres.js';
+import { deleteUploads } from './courses.js';
 import { leaveParty } from './party.js';
 
 /** Collections whose rows have the user's id as their own id. */
@@ -17,6 +18,8 @@ const OWNED_ROWS = {
   user_devices: 'userId',
   feedbacks: 'userid',
   class_members: 'uid',
+  class_assignments: 'uid',
+  class_ai_usage: 'uid',
 };
 
 const LOCKS = ['daily', 'path'];
@@ -52,10 +55,12 @@ export async function deleteUserAccount(userId, successors) {
   const db = getFirestore();
   // First, because it refuses a successor who left in the meantime.
   await leaveCentres(userId, successors);
+  await deleteUploads(userId);
   await waitForGenerations(db, userId);
   await leaveParty(userId);
 
-  const [games, ...owned] = await Promise.all([
+  const [targeted, games, ...owned] = await Promise.all([
+    db.collection('class_missions').where('targets', 'array-contains', userId).select().get(),
     db.collection('party_history').where(Filter.or(
       Filter.where('membersId', 'array-contains', userId),
       Filter.where('hoster_id', '==', userId),
@@ -69,6 +74,7 @@ export async function deleteUserAccount(userId, successors) {
     ...games.docs.map((doc) => writer.update(doc.ref, {
       ...withoutPlayer(doc.data(), userId), membersId: FieldValue.arrayRemove(userId),
     })),
+    ...targeted.docs.map((doc) => writer.update(doc.ref, { targets: FieldValue.arrayRemove(userId) })),
     ...owned.flatMap((rows) => rows.docs).map((doc) => writer.delete(doc.ref)),
     ...OWN_ROWS.map((table) => writer.delete(db.doc(`${table}/${userId}`))),
     ...LOCKS.map((name) => writer.delete(db.doc(`generation_locks/${name}_${userId}`))),

@@ -79,6 +79,23 @@ export async function requireClassTeacher(t, uid, classId) {
   return found;
 }
 
+/** The class, when the user may change it and it is not archived. */
+export async function requireOpenClass(t, uid, classId) {
+  const found = await requireClassTeacher(t, uid, classId);
+  if (found.get('archived')) throw refuse('classArchived', 'This class is archived');
+  return found;
+}
+
+/** The class, for its teacher or an admin of its centre. */
+export async function requireClassReader(t, uid, classId) {
+  const found = await t.get(getFirestore().doc(`classes/${classId}`));
+  if (found.exists && found.get('teacherId') !== uid) {
+    await requireCentreMember(t, uid, found.get('centreId'), 'admin');
+    return found;
+  }
+  return requireClassTeacher(t, uid, classId);
+}
+
 export const activeClassesOf = (db, uid) => db.collection('classes')
   .where('teacherId', '==', uid).where('archived', '==', false);
 
