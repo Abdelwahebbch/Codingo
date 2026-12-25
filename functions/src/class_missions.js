@@ -9,6 +9,7 @@ import {
   classMissionRules, classMissionSchema, MISSION_TYPES, toClassMission,
 } from './class_mission_fields.js';
 import { addMisconception, courseTextDoc, requireCourse } from './courses.js';
+import { removeFromStats } from './class_stats.js';
 import { runOnce } from './limits.js';
 import { data, TEACHER } from './prompts.js';
 
@@ -358,6 +359,10 @@ export const newAssignment = (mission, uid, publishedAt) => ({
   withdrawn: false,
   startedAt: null,
   attempts: 0,
+  failed: 0,
+  firstTry: false,
+  triesToSolve: null,
+  mistakes: {},
   hintsUsed: 0,
   tutorUsed: false,
   solvedAt: null,
@@ -462,6 +467,9 @@ export async function withdrawClassMission(uid, args) {
     const copies = await t.get(assignmentsOf(db, missionId));
     t.update(mission.ref, { status: 'withdrawn' });
     copies.forEach((doc) => t.update(doc.ref, { withdrawn: true }));
+    // Only those who answered or gave up have results.
+    removeFromStats(t, mission.get('sessionId'), missionId, copies.docs
+      .filter((doc) => doc.get('attempts') > 0 || doc.get('gaveUpAt')).map((doc) => doc.get('uid')));
   });
 }
 
@@ -491,6 +499,23 @@ export async function copyClassMission(uid, args) {
 
 // --------------------------------------------------------------- students
 
+/** A student's attempts and statistics in a class. */
+async function resultsOf(t, classId, uid) {
+  const db = getFirestore();
+  const tables = await Promise.all(['class_attempts', 'class_stats'].map((table) => t.get(
+    db.collection(table).where('classId', '==', classId).where('uid', '==', uid),
+  )));
+  return tables.flatMap((rows) => rows.docs);
+}
+
+/** Reads a student's work, and returns the function that hides it from teachers. */
+export async function planHiding(t, classId, uid) {
+  const own = await t.get(getFirestore().collection('class_assignments')
+    .where('classId', '==', classId).where('uid', '==', uid));
+  const results = await resultsOf(t, classId, uid);
+  return () => [...own.docs, ...results].forEach((doc) => t.update(doc.ref, { hidden: true }));
+}
+
 /**
  * Reads what a joining student needs, and returns the function that gives
  * them the missions published for the whole class, and never targeted ones.
@@ -498,34 +523,18 @@ export async function copyClassMission(uid, args) {
  */
 export async function planAssignments(t, classId, uid) {
   const db = getFirestore();
-  const [missions, own] = await Promise.all([
+  const [missions, own, results] = await Promise.all([
     t.get(db.collection('class_missions').where('classId', '==', classId).where('status', '==', 'published')),
     t.get(db.collection('class_assignments').where('classId', '==', classId).where('uid', '==', uid)),
+    resultsOf(t, classId, uid),
   ]);
   const has = new Set(own.docs.map((doc) => doc.get('missionId')));
   return () => {
-    own.forEach((doc) => t.update(doc.ref, { hidden: false }));
+    [...own.docs, ...results].forEach((doc) => t.update(doc.ref, { hidden: false }));
     missions.docs.filter((mission) => mission.get('targets') === null && !has.has(mission.id))
       .forEach((mission) => t.create(
         // Its own publication date: it says that they joined later.
         db.doc(`class_assignments/${mission.id}_${uid}`), newAssignment(mission, uid, mission.get('publishedAt')),
       ));
   };
-}
-
-/** Records that a student opened a mission. From then on it cannot change. */
-export async function startClassMission(uid, args) {
-  const db = getFirestore();
-  const missionId = idArg(args.missionId, 'missionId');
-  await db.runTransaction(async (t) => {
-    const [copy, mission] = await t.getAll(
-      db.doc(`class_assignments/${missionId}_${uid}`), missionDoc(db, missionId),
-    );
-    const member = copy.exists && await t.get(db.doc(`class_members/${copy.get('classId')}_${uid}`));
-    if (!member || member.get('status') !== 'active') throw refuse('notAllowed', 'No such mission', 'permission-denied');
-    if (copy.get('withdrawn')) throw refuse('missionWithdrawn', 'This mission was withdrawn');
-    if (copy.get('startedAt')) return;
-    t.update(copy.ref, { startedAt: FieldValue.serverTimestamp() });
-    if (!mission.get('started')) t.update(mission.ref, { started: true });
-  });
 }

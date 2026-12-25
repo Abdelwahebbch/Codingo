@@ -168,8 +168,23 @@ service cloud.firestore {
       );
     }
 
+    // Answers, for the student and their teacher.
+    match /class_attempts/{id} {
+      allow read: if signedIn() && (
+        (isUser(resource.data.uid) && isActiveStudent(resource.data.classId))
+        || (resource.data.hidden == false && managesClassId(resource.data.classId))
+      );
+    }
+    // Talks with the tutor, which teachers never see.
+    match /class_conversations/{id} {
+      allow read: if signedIn() && isUser(resource.data.uid) && isActiveStudent(resource.data.classId);
+    }
+    match /class_stats/{id} {
+      allow read: if signedIn() && resource.data.hidden == false && managesClassId(resource.data.classId);
+    }
+
     // ai_usage, generation_locks, party_games, party_answers, class_codes,
     // centre_invites, class_join_attempts, class_course_texts,
-    // class_mission_keys and class_ai_usage are only used by Cloud Functions.
+    // class_mission_keys, class_ai_usage and class_xp are only used by Cloud Functions.
   }
 }

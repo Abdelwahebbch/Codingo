@@ -11,8 +11,9 @@ import { getStorage } from 'firebase-admin/storage';
 import { COURSE, makePdf, makePptx } from './samples.js';
 
 // Loaded here, after the limits above are set.
-const [centres, classes, courses, missions, { countClassAi }, { PDF, PPTX }] = await Promise.all([
+const [centres, classes, courses, missions, { startClassMission }, { countClassAi }, { PDF, PPTX }] = await Promise.all([
   '../src/centres.js', '../src/classes.js', '../src/courses.js', '../src/class_missions.js',
+  '../src/class_answers.js',
   '../src/class_limits.js', '../src/extract.js',
 ].map((path) => import(path)));
 
@@ -191,10 +192,10 @@ test('late joiners get missions for the whole class, never targeted ones', async
   assert.ok(late.publishedAt.toMillis() < joinedAt.toMillis());
 
   // Leaving hides the work, coming back shows it again and adds what is new.
-  await missions.startClassMission('sam', { missionId: second });
+  await startClassMission('sam', { missionId: second });
   await classes.leaveClass('sam', { classId });
   assert.deepEqual((await all('class_assignments')).filter(({ uid }) => uid === 'sam').map(({ hidden }) => hidden), [true, true]);
-  await assert.rejects(missions.startClassMission('sam', { missionId: first }), refusedFor('notAllowed'));
+  await assert.rejects(startClassMission('sam', { missionId: first }), refusedFor('notAllowed'));
   const { missionId: third } = await missions.copyClassMission('tina', { missionId: first });
   await publish([third]);
   assert.equal(await row(`class_assignments/${third}_sam`), undefined);
@@ -227,16 +228,16 @@ test('a mission is locked once a student has started', async () => {
   assert.deepEqual((await all('class_assignments')).map(({ title }) => title), ['Edited', 'Edited']);
   await assert.rejects(save({ correctOptions: ['0 to 2', '0 to 3'] }), refusedFor('invalidMission'));
 
-  await missions.startClassMission('sam', { missionId: first });
+  await startClassMission('sam', { missionId: first });
   const { startedAt } = await row(`class_assignments/${first}_sam`);
-  await missions.startClassMission('sam', { missionId: first });
+  await startClassMission('sam', { missionId: first });
   assert.deepEqual((await row(`class_assignments/${first}_sam`)).startedAt, startedAt);
   await assert.rejects(save({ title: 'Too late' }), refusedFor('missionStarted'));
   assert.equal((await row(`class_mission_keys/${first}`)).explanation, 'The end is left out.');
 
   await missions.withdrawClassMission('tina', { missionId: first });
   assert.ok((await all('class_assignments')).every(({ withdrawn }) => withdrawn));
-  await assert.rejects(missions.startClassMission('sue', { missionId: first }), refusedFor('missionWithdrawn'));
+  await assert.rejects(startClassMission('sue', { missionId: first }), refusedFor('missionWithdrawn'));
   const { missionId } = await missions.copyClassMission('tina', { missionId: first });
   const copy = await row(`class_missions/${missionId}`);
   assert.deepEqual([copy.status, copy.started, copy.replaces], ['draft', false, first]);
@@ -252,7 +253,7 @@ test('a start and an edit at the same time never both count', async () => {
   const fields = { ...await row(`class_missions/${first}`), ...key, title: 'Edited',
     wrongOptions: key.misconceptions.map(({ option, label }) => ({ option, misconception: label })) };
   const [start, edit] = await Promise.allSettled([
-    missions.startClassMission('sam', { missionId: first }), missions.saveClassMission('tina', { missionId: first, fields }),
+    startClassMission('sam', { missionId: first }), missions.saveClassMission('tina', { missionId: first, fields }),
   ]);
   assert.equal(start.status, 'fulfilled');
   const { title } = await row(`class_assignments/${first}_sam`);

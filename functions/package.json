@@ -7,12 +7,13 @@
     "node": "24"
   },
   "scripts": {
-    "test": "node --test test/missions.test.js test/class_missions.test.js",
+    "test": "node --test test/missions.test.js test/class_missions.test.js test/class_progress.test.js",
     "test:rules": "node --test test/rules.test.js",
     "test:account": "node --test test/account.test.js",
     "test:party": "node --test test/party.test.js",
     "test:classes": "node --test test/classes.test.js",
-    "test:courses": "node --test test/courses.test.js"
+    "test:courses": "node --test test/courses.test.js",
+    "test:answers": "node --test test/answers.test.js"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",

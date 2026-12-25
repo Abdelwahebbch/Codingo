@@ -86,7 +86,8 @@ test('server-written rows cannot be created by clients', async () => {
     'generation_locks/x', 'centres/c9', 'centre_members/ok_bob', 'classes/k9', 'class_members/k1_bob',
     'class_codes/ABCDEFG', 'centre_invites/ABCDEFG', 'class_join_attempts/bob',
     'class_sessions/x', 'class_courses/x', 'class_course_texts/x', 'class_missions/x', 'class_mission_keys/x',
-    'class_assignments/x_bob', 'class_ai_usage/x', 'party/p2', 'party_member/new', 'party_games/p1', 'party_answers/bob']) {
+    'class_assignments/x_bob', 'class_ai_usage/x', 'class_attempts/x_bob_1', 'class_conversations/x_bob',
+    'class_stats/x', 'class_xp/bob', 'party/p2', 'party_member/new', 'party_games/p1', 'party_answers/bob']) {
     await assertFails(setDoc(doc(bob, path), { partyId: 'p1' }));
   }
 });
@@ -168,6 +169,14 @@ describe('training centres', () => {
       'class_assignments/open_sam': { classId: 'k1', uid: 'sam', hidden: false },
       'class_assignments/open_sue': { classId: 'k1', uid: 'sue', hidden: false },
       'class_assignments/open_gone': { classId: 'k1', uid: 'gone', hidden: true },
+      'class_attempts/open_sam_1': { classId: 'k1', sessionId: 's1', uid: 'sam', hidden: false },
+      'class_attempts/open_sue_1': { classId: 'k1', sessionId: 's1', uid: 'sue', hidden: false },
+      'class_attempts/open_gone_1': { classId: 'k1', sessionId: 's1', uid: 'gone', hidden: true },
+      'class_conversations/open_sam': { classId: 'k1', uid: 'sam' },
+      'class_stats/s1': { classId: 'k1', sessionId: 's1', uid: null, hidden: false },
+      'class_stats/s1_sam': { classId: 'k1', sessionId: 's1', uid: 'sam', hidden: false },
+      'class_stats/s1_gone': { classId: 'k1', sessionId: 's1', uid: 'gone', hidden: true },
+      'class_xp/sam': { xp: 1 },
     };
     for (const [path, data] of Object.entries(rows)) await setDoc(doc(context.firestore(), path), data);
   }));
@@ -262,6 +271,33 @@ describe('training centres', () => {
     await assertFails(updateDoc(doc(db('tina'), 'class_missions/draft'), { status: 'published' }));
     await change('centre_members/ok_tina');
     await reads('tina', assertFails);
+  });
+
+  test('attempts and statistics: the student\'s own attempts, and those of the class for its teacher', async () => {
+    await assertSucceeds(list('sam', 'class_attempts', ['classId', 'k1'], ['uid', 'sam']));
+    await assertSucceeds(read('sam', 'class_conversations/open_sam'));
+    for (const path of ['class_attempts/open_sue_1', 'class_stats/s1', 'class_stats/s1_sam', 'class_xp/sam']) {
+      await assertFails(read('sam', path));
+    }
+    await assertFails(read('gone', 'class_attempts/open_gone_1'));
+    const session = [['classId', 'k1'], ['sessionId', 's1']];
+    for (const user of ['tina', 'boss']) {
+      await assertSucceeds(list(user, 'class_attempts', ...session, ['hidden', false]));
+      await assertSucceeds(list(user, 'class_stats', ...session, ['hidden', false]));
+      for (const path of ['class_conversations/open_sam', 'class_attempts/open_gone_1', 'class_stats/s1_gone']) {
+        await assertFails(read(user, path));
+      }
+      await assertFails(list(user, 'class_attempts', ...session));
+      await assertFails(list(user, 'class_stats', ...session));
+    }
+    for (const user of ['tom', 'rival', 'bob', 'sue']) {
+      await assertFails(list(user, 'class_attempts', ...session, ['hidden', false]));
+      await assertFails(list(user, 'class_stats', ...session, ['hidden', false]));
+    }
+    await assertFails(setDoc(doc(db('sam'), 'class_attempts/open_sam_2'), { classId: 'k1', uid: 'sam', correct: true }));
+    await assertFails(updateDoc(doc(db('sam'), 'class_attempts/open_sam_1'), { correct: true }));
+    await assertFails(updateDoc(doc(db('tina'), 'class_attempts/open_sam_1'), { teacherVerdict: true }));
+    await assertFails(updateDoc(doc(db('tina'), 'class_stats/s1'), { missions: {} }));
   });
 
   test('only teachers of an approved centre upload courses, in their own folder', async () => {

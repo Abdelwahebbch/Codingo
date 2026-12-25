@@ -7,7 +7,7 @@ import { leaveParty } from './party.js';
 
 /** Collections whose rows have the user's id as their own id. */
 const OWN_ROWS = ['user_profiles', 'user_goals', 'learning_paths', 'ai_usage', 'party_member', 'party_answers',
-  'class_join_attempts'];
+  'class_join_attempts', 'class_xp'];
 
 /** Collections whose rows name their owner in a field. */
 const OWNED_ROWS = {
@@ -20,6 +20,10 @@ const OWNED_ROWS = {
   class_members: 'uid',
   class_assignments: 'uid',
   class_ai_usage: 'uid',
+  class_attempts: 'uid',
+  class_conversations: 'uid',
+  // Updates the totals of the class too, see updateSessionStats.
+  class_stats: 'uid',
 };
 
 const LOCKS = ['daily', 'path'];

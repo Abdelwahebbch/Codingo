@@ -29,6 +29,10 @@ const rowsOf = (uid) => ({
   [`class_join_attempts/${uid}`]: { wrong: 1 },
   [`class_assignments/m_${uid}`]: { classId: 'k', uid },
   [`class_ai_usage/student_k_${uid}`]: { classId: 'k', uid },
+  [`class_attempts/m_${uid}_1`]: { classId: 'k', uid },
+  [`class_conversations/m_${uid}`]: { classId: 'k', uid },
+  [`class_stats/s_${uid}`]: { classId: 'k', sessionId: 's', uid },
+  [`class_xp/${uid}`]: { xp: 1 },
   [`class_course_texts/d_${uid}`]: { classId: 'k' },
   [`centre_members/c_${uid}`]: { centreId: 'c', uid, name: uid, role: 'admin', joinedAt: Timestamp.now() },
 });

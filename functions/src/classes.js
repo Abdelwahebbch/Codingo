@@ -4,7 +4,7 @@ import {
   centreMemberDoc, codeArg, idArg, nameArg, randomCode, requireCentreMember, requireClassTeacher,
   requireRoomForClass, withCodeLimit,
 } from './centres.js';
-import { planAssignments } from './class_missions.js';
+import { planAssignments, planHiding } from './class_missions.js';
 import { deleteFile } from './courses.js';
 
 /*
@@ -15,7 +15,7 @@ import { deleteFile } from './courses.js';
 
 /** Collections with a classId, which go when their class is deleted. */
 const CLASS_ROWS = ['class_codes', 'class_members', 'class_sessions', 'class_course_texts', 'class_missions',
-  'class_mission_keys', 'class_assignments', 'class_ai_usage'];
+  'class_mission_keys', 'class_assignments', 'class_ai_usage', 'class_attempts', 'class_conversations', 'class_stats'];
 
 const LANGUAGES = ['Python', 'JavaScript', 'Dart', 'Java', 'C++'];
 const LEVELS = ['beginner', 'intermediate', 'advanced'];
@@ -184,10 +184,9 @@ export function joinClass(uid, args) {
 async function endMembership(t, db, classId, uid, status) {
   const member = await t.get(memberDoc(db, classId, uid));
   if (member.get('status') !== 'active') return;
-  const work = await t.get(db.collection('class_assignments')
-    .where('classId', '==', classId).where('uid', '==', uid));
+  const hide = await planHiding(t, classId, uid);
   t.update(member.ref, { status, endedAt: FieldValue.serverTimestamp() });
-  work.forEach((doc) => t.update(doc.ref, { hidden: true }));
+  hide();
 }
 
 export async function leaveClass(uid, args) {

@@ -7,7 +7,9 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { deleteUserAccount } from './src/account.js';
 import * as centres from './src/centres.js';
+import * as classAnswers from './src/class_answers.js';
 import * as classMissions from './src/class_missions.js';
+import { updateSessionStats } from './src/class_stats.js';
 import * as classes from './src/classes.js';
 import * as courses from './src/courses.js';
 import { geminiApiKey, generateJson } from './src/gemini.js';
@@ -394,7 +396,7 @@ export const cleanUpClasses = onSchedule('every 24 hours', async () => {
 });
 
 /**
- * A callable function for teachers that uses the AI. It counts for the class
+ * A callable function of a class that uses the AI. It counts for the class
  * and the centre (countClassAi), not for the personal limit of aiCall.
  */
 const classAiCall = (handler) => onCall(
@@ -431,7 +433,25 @@ export const deleteClassMission = userCall(classMissions.deleteClassMission);
 export const publishClassMissions = userCall(classMissions.publishClassMissions);
 export const withdrawClassMission = userCall(classMissions.withdrawClassMission);
 export const copyClassMission = userCall(classMissions.copyClassMission);
-export const startClassMission = userCall(classMissions.startClassMission);
+
+// For students, in the app.
+export const startClassMission = userCall(classAnswers.startClassMission);
+export const answerClassMission = classAiCall(classAnswers.answerClassMission);
+export const takeClassHint = userCall(classAnswers.takeClassHint);
+export const giveUpClassMission = userCall(classAnswers.giveUpClassMission);
+export const askClassTutor = classAiCall(classAnswers.askClassTutor);
+
+export const setAttemptVerdict = userCall(classAnswers.setAttemptVerdict);
+
+/** Keeps the totals of a session up to date. A retry gives the same result. */
+export const updateClassStats = onDocumentWritten(
+  { document: 'class_stats/{id}', retry: true },
+  async ({ data: change }) => {
+    const row = (change.after.exists ? change.after : change.before).data();
+    // The totals themselves have no student.
+    if (row.uid) await updateSessionStats(row.sessionId);
+  },
+);
 
 export const publishScheduledMissions = onSchedule('every 5 minutes', async () => {
   const published = await classMissions.publishDueMissions();

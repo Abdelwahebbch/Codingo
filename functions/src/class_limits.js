@@ -21,6 +21,9 @@ export const INVITE_DAYS = limit('CENTRE_INVITE_DAYS', 7);
 /** Days before a class without any teacher left is deleted. */
 export const ORPHAN_CLASS_DAYS = limit('CLASS_ORPHAN_DAYS', 30);
 
+/** XP a student can get from all their classes in one day. */
+export const MAX_CLASS_XP = limit('MAX_CLASS_XP', 300);
+
 /** Size of an uploaded course. storage.rules has the same limit. */
 export const MAX_FILE_MB = 15;
 
