@@ -10,6 +10,8 @@ const mission = (i) => [
   { type: 'multipleChoice', options: ['a', 'b', 'c'], correctOptions: ['a', 'b'] },
 ][i % 5];
 
+const PORT = Number(process.env.FAKE_GEMINI_PORT ?? 9090);
+
 let counter = 0;
 
 function fill(schema, name) {
@@ -42,4 +44,4 @@ createServer(async (request, response) => {
       finishReason: 'STOP',
     }],
   }));
-}).listen(9090, () => console.log('Fake Gemini on http://127.0.0.1:9090'));
+}).listen(PORT, () => console.log(`Fake Gemini on http://127.0.0.1:${PORT}`));

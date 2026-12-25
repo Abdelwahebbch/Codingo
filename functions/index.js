@@ -283,14 +283,15 @@ export const createConceptMissions = aiCall(learningPathOptions, async (userId, 
 const RECENT_SIGN_IN_SECONDS = 5 * 60;
 
 /** Permanently deletes the caller's account and data. */
-export const deleteAccount = onCall({ timeoutSeconds: 300 }, async ({ auth }) => {
+export const deleteAccount = onCall({ timeoutSeconds: 300 }, async ({ auth, data: args }) => {
   if (!auth) throw new HttpsError('unauthenticated', 'Sign in first');
   if (Date.now() / 1000 - auth.token.auth_time > RECENT_SIGN_IN_SECONDS) {
     throw new HttpsError('failed-precondition', 'Sign in again to delete your account');
   }
   try {
-    await deleteUserAccount(auth.uid);
+    await deleteUserAccount(auth.uid, args?.successors ?? {});
   } catch (error) {
+    if (error instanceof HttpsError) throw error;
     logger.error(`Deleting account ${auth.uid} failed`, error);
     throw new HttpsError('internal', 'The account could not be deleted. Try again.');
   }
@@ -378,6 +379,7 @@ export const inviteTeacher = userCall(centres.inviteTeacher);
 export const acceptInvite = userCall(centres.acceptInvite);
 export const removeTeacher = userCall(centres.removeTeacher);
 export const transferClass = userCall(centres.transferClass);
+export const getLeftCentres = userCall(centres.getLeftCentres);
 
 export const saveClass = userCall(classes.saveClass);
 export const archiveClass = userCall(classes.archiveClass);

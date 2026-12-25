@@ -219,26 +219,66 @@ export async function transferClass(uid, args) {
   });
 }
 
+const membersOf = (db, centreId) => db.collection('centre_members').where('centreId', '==', centreId);
+
 /**
- * Takes a user who deletes their account out of all centres. Their classes
- * go to the admin who has been in the centre longest. Without one, they are
- * archived, and deleted later by deleteExpiredClasses.
+ * The centres that would have no admin without the user, and the members who
+ * could follow them. Asked before the user deletes their account.
  */
-export async function leaveCentres(uid) {
+export async function getLeftCentres(uid) {
+  const db = getFirestore();
+  const own = await db.collection('centre_members')
+    .where('uid', '==', uid).where('role', '==', 'admin').get();
+  const centres = await Promise.all(own.docs.map(async (doc) => {
+    const centreId = doc.get('centreId');
+    const [centre, members] = await Promise.all([centreDoc(db, centreId).get(), membersOf(db, centreId).get()]);
+    const others = members.docs.filter((member) => member.get('uid') !== uid);
+    if (others.length === 0 || others.some((member) => member.get('role') === 'admin')) return [];
+    return [{
+      centreId,
+      name: centre.get('name') ?? '',
+      members: others.map((member) => ({ uid: member.get('uid'), name: member.get('name') })),
+    }];
+  }));
+  return { centres: centres.flat() };
+}
+
+/**
+ * Takes a user who deletes their account out of all centres. [successors]
+ * has the member they chose to be the next admin, by centre. Nobody becomes
+ * admin without being chosen: scripts/centre.js lists centres without one.
+ *
+ * The user's classes go to the successor, or else to the admin who has been
+ * in the centre longest. Without any, they are archived, and deleted later
+ * by deleteExpiredClasses.
+ */
+export async function leaveCentres(uid, successors = {}) {
   const db = getFirestore();
   await db.runTransaction(async (t) => {
     const [memberships, classes] = await Promise.all([
       t.get(db.collection('centre_members').where('uid', '==', uid)),
       t.get(db.collection('classes').where('teacherId', '==', uid)),
     ]);
+    const promoted = [];
+    for (const doc of memberships.docs.filter((row) => row.get('role') === 'admin')) {
+      const successor = successors[doc.get('centreId')];
+      if (!successor) continue;
+      const member = await t.get(centreMemberDoc(db, doc.get('centreId'), idArg(successor, 'successor')));
+      if (!member.exists || successor === uid) {
+        throw refuse('notInCentre', 'The person you chose is not in the centre any more. Choose again');
+      }
+      promoted.push(member);
+    }
     const centreIds = [...new Set(classes.docs.map((doc) => doc.get('centreId')))];
     const heirs = new Map(await Promise.all(centreIds.map(async (centreId) => {
-      const admins = await t.get(db.collection('centre_members')
-        .where('centreId', '==', centreId).where('role', '==', 'admin'));
+      const chosen = promoted.find((doc) => doc.get('centreId') === centreId);
+      if (chosen) return [centreId, chosen];
+      const admins = await t.get(membersOf(db, centreId).where('role', '==', 'admin'));
       const [heir] = admins.docs.filter((doc) => doc.get('uid') !== uid)
         .sort((a, b) => a.get('joinedAt').toMillis() - b.get('joinedAt').toMillis());
       return [centreId, heir];
     })));
+    promoted.forEach((doc) => t.update(doc.ref, { role: 'admin' }));
     for (const doc of classes.docs) {
       const heir = heirs.get(doc.get('centreId'));
       t.update(doc.ref, heir

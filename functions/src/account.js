@@ -46,13 +46,14 @@ export function withoutPlayer(game, userId) {
 
 /**
  * Deletes the user's data, then the account. The account goes last, so a
- * failed deletion can be started again.
+ * failed deletion can be started again. [successors]: see leaveCentres.
  */
-export async function deleteUserAccount(userId) {
+export async function deleteUserAccount(userId, successors) {
   const db = getFirestore();
+  // First, because it refuses a successor who left in the meantime.
+  await leaveCentres(userId, successors);
   await waitForGenerations(db, userId);
   await leaveParty(userId);
-  await leaveCentres(userId);
 
   const [games, ...owned] = await Promise.all([
     db.collection('party_history').where(Filter.or(

@@ -175,6 +175,17 @@ test('codes can be turned off and replaced', async () => {
   assert.equal(await status('sam', next.code), 'closed');
 });
 
+test('wrong codes are limited in previewClass alone and in joinClass alone', async () => {
+  const { code } = await classOfTina();
+  const calls = { eve: (given) => classes.previewClass('eve', { code: given }), mal: (given) => join('mal', given) };
+  for (const attempt of Object.values(calls)) {
+    for (let i = 0; i < MAX_WRONG_CODES; i++) assert.equal((await attempt('WRONG22')).status, 'notFound');
+    assert.equal((await attempt('WRONG22')).status, 'tooMany');
+    // The right code gives nothing away either.
+    assert.deepEqual(await attempt(code), { status: 'tooMany' });
+  }
+});
+
 test('wrong codes are limited, for previews, joins and invites together', async () => {
   const { code } = await classOfTina();
   const guesses = [
@@ -184,9 +195,16 @@ test('wrong codes are limited, for previews, joins and invites together', async 
     () => centres.acceptInvite('eve', { code: 'WRONG44', name: 'eve' }),
   ];
   // At the same time, because parallel guesses must count too.
-  const results = await Promise.all(Array.from({ length: MAX_WRONG_CODES + 4 }, (_, i) => guesses[i % 4]()));
-  assert.equal(results.filter((r) => r.status === 'notFound').length, MAX_WRONG_CODES);
-  assert.equal(results.filter((r) => r.status === 'tooMany').length, 4);
+  const settled = await Promise.allSettled(Array.from({ length: MAX_WRONG_CODES + 4 }, (_, i) => guesses[i % 4]()));
+  // Firestore may give up on a call that waited too long for the others. It
+  // then answers nothing, so it needs no counting.
+  const ABORTED = 10;
+  settled.filter((r) => r.status === 'rejected').forEach((r) => assert.equal(r.reason.code, ABORTED));
+  const answered = settled.flatMap((r) => (r.value?.status === 'notFound' ? [r] : [])).length;
+  assert.ok(answered <= MAX_WRONG_CODES);
+  assert.equal((await row('class_join_attempts/eve')).wrong, answered);
+  for (let i = answered; i < MAX_WRONG_CODES; i++) assert.equal((await join('eve', 'WRONG55')).status, 'notFound');
+  assert.equal((await join('eve', 'WRONG55')).status, 'tooMany');
   assert.equal((await join('eve', code)).status, 'tooMany');
   assert.equal((await join('sam', code)).status, 'joined');
 
@@ -216,6 +234,35 @@ test('a student who left can come back, a removed one needs a new code', async (
   assert.equal((await member()).status, 'removed');
   const next = await classes.setClassCode('tina', { classId, action: 'regenerate' });
   assert.equal((await join('sam', next.code)).status, 'joined');
+});
+
+test('the only admin chooses who follows them', async () => {
+  const { centreId, classId } = await classOfTina();
+  const { classId: own } = await classes.saveClass('boss', { ...fields, centreId });
+  assert.deepEqual(await centres.getLeftCentres('tina'), { centres: [] });
+  assert.deepEqual(await centres.getLeftCentres('boss'), {
+    centres: [{ centreId, name: 'C', members: [{ uid: 'tina', name: 'tina' }] }],
+  });
+  await assert.rejects(centres.leaveCentres('boss', { [centreId]: 'bob' }), refusedFor('notInCentre'));
+  assert.equal((await row(`centre_members/${centreId}_boss`)).role, 'admin');
+
+  await centres.leaveCentres('boss', { [centreId]: 'tina' });
+  assert.equal((await row(`centre_members/${centreId}_tina`)).role, 'admin');
+  assert.equal(await row(`centre_members/${centreId}_boss`), undefined);
+  assert.deepEqual([(await row(`classes/${own}`)).teacherId, (await row(`classes/${classId}`)).teacherId], ['tina', 'tina']);
+});
+
+test('nobody becomes admin without being chosen', async () => {
+  const { centreId, classId } = await classOfTina();
+  const { classId: own } = await classes.saveClass('boss', { ...fields, centreId });
+  // A teacher cannot use their own departure to make someone admin.
+  await hire(centreId, 'tom');
+  await centres.leaveCentres('tom', { [centreId]: 'tina' });
+  await centres.leaveCentres('boss');
+  assert.equal((await row(`centre_members/${centreId}_tina`)).role, 'teacher');
+  assert.deepEqual([(await row(`classes/${own}`)).teacherId, (await row(`classes/${own}`)).archived], ['', true]);
+  // Her own class goes on as before.
+  await classes.saveClass('tina', { ...fields, classId });
 });
 
 test('classes without a teacher are deleted after 30 days', async () => {
