@@ -26,6 +26,12 @@ class ProfileRemoteDataSource {
         tableId: Tables.userProfiles, rowId: userId, data: data);
   }
 
+  Future<void> addExperience(String userId, int xp) => _db.addToField(
+      tableId: Tables.userProfiles,
+      rowId: userId,
+      field: 'experience',
+      amount: xp);
+
   /// Number of profiles with more than [experience] XP.
   Future<int> countProfilesAbove(int experience) => _db.countRows(
         tableId: Tables.userProfiles,

@@ -163,6 +163,19 @@ class FirestoreDatabase {
     await _cache?.patchRow(tableId, rowId, data);
   }
 
+  /// Adds [amount] to a number that others may change at the same moment,
+  /// such as a Cloud Function or the website.
+  Future<void> addToField({
+    required String tableId,
+    required String rowId,
+    required String field,
+    required int amount,
+  }) async {
+    await _transaction((t) async => t.update(
+        _table(tableId).doc(rowId), {field: FieldValue.increment(amount)}));
+    await _cache?.addToRow(tableId, rowId, field, amount);
+  }
+
   Future<void> deleteRow(
       {required String tableId, required String rowId}) async {
     await _transaction((t) async => t.delete(_table(tableId).doc(rowId)));

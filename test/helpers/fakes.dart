@@ -58,8 +58,8 @@ class FakeProfileRepository implements ProfileRepository {
   Future<void> updateTotalPoints(String userId, int totalPoints) async =>
       writes['totalPoints'] = totalPoints;
   @override
-  Future<void> updateExperience(String userId, int experience) async =>
-      writes['experience'] = experience;
+  Future<void> addExperience(String userId, int xp) async =>
+      writes['addedXp'] = xp;
   @override
   Future<void> updateTotalAIQuestions(
           String userId, int totalAIQuestions) async =>

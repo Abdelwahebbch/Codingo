@@ -75,17 +75,28 @@ class CacheManager {
   /// Applies an update the app just made to every cached copy of the row,
   /// keeping each entry's age (only the written fields are known).
   Future<void> patchRow(
-      String table, String rowId, Map<String, dynamic> data) async {
+          String table, String rowId, Map<String, dynamic> data) =>
+      _changeRow(table, rowId, (row) => _mergeData(row, data));
+
+  /// Like [patchRow], for a number the app added [amount] to.
+  Future<void> addToRow(String table, String rowId, String field, int amount) =>
+      _changeRow(table, rowId, (row) {
+        final value = (row['data'] as Map<String, dynamic>?)?[field];
+        if (value is num) _mergeData(row, {field: value + amount});
+      });
+
+  Future<void> _changeRow(String table, String rowId,
+      void Function(Map<String, dynamic> row) change) async {
     await _rewrite(table, (key, value) {
       if (key == rowKey(table, rowId)) {
-        _mergeData(value, data);
+        change(value);
         return true;
       }
       if (key.startsWith('rows|$table|')) {
         var changed = false;
         for (final row in value['rows'] as List) {
           if ((row as Map<String, dynamic>)['\$id'] == rowId) {
-            _mergeData(row, data);
+            change(row);
             changed = true;
           }
         }

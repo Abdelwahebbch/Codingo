@@ -19,7 +19,10 @@ abstract interface class ProfileRepository {
   Future<int> getRank(int experience);
 
   Future<void> updateTotalPoints(String userId, int totalPoints);
-  Future<void> updateExperience(String userId, int experience);
+
+  /// Adds to the stored XP instead of replacing it: XP also comes from class
+  /// missions and the website.
+  Future<void> addExperience(String userId, int xp);
   Future<void> updateTotalAIQuestions(String userId, int totalAIQuestions);
   Future<void> updateMissionCount(String userId, int nbMissions);
   Future<void> updateTotalFailures(String userId, int totalFailures);

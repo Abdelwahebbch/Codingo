@@ -39,7 +39,7 @@ class AddExperience implements UseCase<void, AddPointsParams> {
   @override
   Future<void> call(AddPointsParams p) async {
     p.user.experience += p.points;
-    await _profile.updateExperience(p.userId, p.user.experience);
+    await _profile.addExperience(p.userId, p.points);
   }
 }
 

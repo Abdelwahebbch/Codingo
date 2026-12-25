@@ -46,8 +46,8 @@ class ProfileRepositoryImpl implements ProfileRepository {
       _update(userId, {'totalPoints': totalPoints});
 
   @override
-  Future<void> updateExperience(String userId, int experience) =>
-      _update(userId, {'experience': experience});
+  Future<void> addExperience(String userId, int xp) =>
+      guardFirebase(() => _remote.addExperience(userId, xp));
 
   @override
   Future<void> updateTotalAIQuestions(String userId, int totalAIQuestions) =>

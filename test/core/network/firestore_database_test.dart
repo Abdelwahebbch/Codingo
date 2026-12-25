@@ -64,6 +64,20 @@ void main() {
     expect(await count(), 1);
   });
 
+  test('adding to a number keeps what others added meanwhile', () async {
+    await db.createRow(tableId: 't', rowId: 'a', data: {'xp': 10, 'v': 1});
+    Future<Object?> cached() async =>
+        (await db.getRow(tableId: 't', rowId: 'a', cache: CachePolicy.rank))
+            .data['xp'];
+    expect(await cached(), 10);
+
+    // A Cloud Function gives XP that this device does not know about.
+    await firestore.collection('t').doc('a').update({'xp': 60});
+    await db.addToField(tableId: 't', rowId: 'a', field: 'xp', amount: 5);
+    expect((await db.getRow(tableId: 't', rowId: 'a')).data['xp'], 65);
+    expect(await cached(), 15, reason: 'the cached copy moves by as much');
+  });
+
   test('watches matching rows', () async {
     await db.createRow(tableId: 't', rowId: 'a', data: {'owner': 'me'});
     final events = <String>[];
