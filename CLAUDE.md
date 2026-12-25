@@ -18,10 +18,14 @@ flutter test test/features/idle_test.dart --name "comes to rest"   # one test
 
 # Backend (Node 24, ES modules)
 npm --prefix functions install
-npm --prefix functions test       # only missions.test.js; the suites below need emulators
+npm --prefix functions test       # tests without emulators; the suites below need them
 firebase emulators:exec --only firestore,storage --project demo-rules "npm --prefix functions run test:rules"
 firebase emulators:exec --only auth,firestore,storage --project demo-account "npm --prefix functions run test:account"
 firebase emulators:exec --only firestore --project demo-party "npm --prefix functions run test:party"
+firebase emulators:exec --only firestore --project demo-classes "npm --prefix functions run test:classes"
+firebase emulators:exec --only firestore,storage --project demo-courses "npm --prefix functions run test:courses"
+firebase emulators:exec --only firestore --project demo-answers "npm --prefix functions run test:answers"
+node functions/scripts/centre.js   # approves training centres; prints its usage
 
 firebase functions:secrets:set GEMINI_API_KEY
 firebase deploy
@@ -60,6 +64,19 @@ Building needs `android/app/google-services.json` (git-ignored). Release signing
 - Learning paths are generated as an outline first, then missions per concept, because Gemini rejects the nested schema.
 - Parties: Cloud Functions create, join, leave, start and score them, and clients watch the documents live. Correct answers stay in `party_games`, which clients cannot read. A `party_member` document has the player's uid as its id, so a player is in at most one party.
 - `user_profiles` is readable by every signed-in user (the rank counts profiles with more XP), so never put private data in it.
+
+### Training centres
+
+Teachers work on the website (`src/teach` in Codingo-Web). Students join and play in this app, which does not have these screens yet; the consent text for joining is in `docs/class_consent.md`. Everything is server-authoritative: clients never write a `centre*` or `class*` row.
+
+- Roles are `centre_members/{centreId}_{uid}` rows, checked on every call by `requireClassTeacher` and its variants in `centres.js`: the class's teacher AND a current member of an approved centre. `firestore.rules` has the same check.
+- A mission exists three times: `class_missions` for teachers, `class_mission_keys` with the answer (server only), and `class_assignments/{missionId}_{uid}`, each student's copy with their progress. Nothing of the key may get into a copy. Once `started` is true, content and key never change.
+- Students call `previewClass`, `joinClass` and `leaveClass`, then `startClassMission`, `answerClassMission` (missionId, attemptId made by the app and kept for a resend, answer as text or a list, activeSeconds), `takeClassHint` (missionId, number), `askClassTutor` and `giveUpClassMission`. They read their own `class_assignments`, `class_attempts` and `class_conversations` by `classId` and `uid`. Skip copies that are `withdrawn`.
+- Refusals have a `details.reason`, such as `alreadySolved`, `missionWithdrawn` or `aiLimit`. When the AI fails nothing is recorded, so the app sends the same attempt again.
+- A whole class acts in the same second: a function of a student must only lock rows of that student, and must not run a query inside its transaction.
+- Totals (`class_stats/{sessionId}`) are always worked out again from the students' rows, never added to.
+- Class missions give XP (at most 300 a day) but change neither Elo nor badges. AI calls use `countClassAi`, not `countAiCall`. All limits are in `class_limits.js` and can be set as environment variables.
+- A new table with a `classId` belongs in `CLASS_ROWS` (`classes.js`), and in `account.js` if it has a `uid`.
 
 Things that must change together:
 

@@ -30,21 +30,22 @@ export function removeFromStats(t, sessionId, missionId, uids) {
  * Works out the totals of a session again from its students' rows. It never
  * adds to the old totals, so an event that arrives twice changes nothing.
  *
- * It reads the rows and the totals, and writes the totals, in one
- * transaction. When two run at once, one waits for the other or starts again
- * with fresh rows. So the last one to write has always read the newest rows,
- * and an older calculation cannot replace a newer one.
+ * Its transaction holds the totals, and reads the rows only after that. When
+ * two run at once, one waits for the other or starts again, and then reads
+ * the rows again. So the last one to write has always read the newest rows,
+ * and an older calculation cannot replace a newer one. The rows themselves
+ * are read outside of the transaction, so that no student has to wait.
  */
 export async function updateSessionStats(sessionId) {
   const db = getFirestore();
   await db.runTransaction(async (t) => {
     const totals = await t.get(db.doc(`class_stats/${sessionId}`));
-    const rows = (await t.get(db.collection('class_stats').where('sessionId', '==', sessionId)))
+    const rows = (await db.collection('class_stats').where('sessionId', '==', sessionId).get())
       .docs.map((doc) => doc.data()).filter(({ uid }) => uid);
     const classId = rows[0]?.classId ?? totals.get('classId');
     if (!classId) return;
     // Without its centre, the class is being deleted with all of its rows.
-    if (rows.length === 0 || !(await t.get(db.doc(`classes/${classId}`))).get('centreId')) {
+    if (rows.length === 0 || !(await db.doc(`classes/${classId}`).get()).get('centreId')) {
       if (totals.exists) t.delete(totals.ref);
       return;
     }

@@ -61,4 +61,5 @@ L'application utilise Firebase Auth (e-mail et connexion Google native Android),
 - Règles de sécurité : `firebase emulators:exec --only firestore,storage --project demo-rules "npm --prefix functions run test:rules"`
 - Suppression de compte : `firebase emulators:exec --only auth,firestore,storage --project demo-account "npm --prefix functions run test:account"`.
 - Parties multijoueur : `firebase emulators:exec --only firestore --project demo-party "npm --prefix functions run test:party"`
+- Centres de formation : `test:classes` et `test:answers` (`--only firestore`), `test:courses` (`--only firestore,storage`), avec les projets `demo-classes`, `demo-answers` et `demo-courses`.
 - Bout en bout, avec les émulateurs Firebase : voir `integration_test/firebase_flow_test.dart`.

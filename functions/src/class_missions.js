@@ -261,8 +261,8 @@ export async function regenerateClassMission(uid, args, generate) {
 /**
  * Changes what a mission asks, its key and the copies of all students, in one
  * transaction. Refused as soon as one student has started, because their
- * answers belong to the old text. startClassMission reads and marks the same
- * row, so a start and a change cannot cross.
+ * answers belong to the old text. The first student who opens it sets
+ * "started", and only then reads it, so a start and a change cannot cross.
  */
 async function replaceContent(uid, missionId, makeContent) {
   const db = getFirestore();
@@ -359,6 +359,7 @@ export const newAssignment = (mission, uid, publishedAt) => ({
   withdrawn: false,
   startedAt: null,
   attempts: 0,
+  attemptIds: [],
   failed: 0,
   firstTry: false,
   triesToSolve: null,

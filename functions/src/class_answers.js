@@ -20,45 +20,66 @@ const LANGUAGES = { fr: 'French', ar: 'Arabic', en: 'English' };
 const MAX_ACTIVE_SECONDS = 4 * 3600;
 const MAX_MESSAGES = 60;
 
-const attemptsOf = (db, missionId, uid) => db.collection('class_attempts')
-  .where('missionId', '==', missionId).where('uid', '==', uid);
+/** Enough for any student, and an end for a script. */
+const MAX_ATTEMPTS = 100;
+
+const attemptDoc = (db, id) => db.doc(`class_attempts/${id}`);
+/**
+ * The attempts on a copy, by their ids. A query would lock a part of the
+ * index that classmates write to at the same moment.
+ */
+const attemptsOn = async (t, { attemptIds }) => (attemptIds.length === 0 ? []
+  : t.getAll(...attemptIds.map((id) => attemptDoc(getFirestore(), id))));
+
+const checkCopy = (copy, member) => {
+  if (!copy.exists || member.get('status') !== 'active') {
+    throw refuse('notAllowed', 'No such mission', 'permission-denied');
+  }
+  if (copy.get('withdrawn')) throw refuse('missionWithdrawn', 'This mission was withdrawn');
+};
 
 /**
- * The student's copy of a mission with its key, when they may work on it now:
- * a current student of an open class, in an approved centre. Every function
- * of a student starts with this check.
+ * What a student works on, when they may do so now: a current student of an
+ * open class, in an approved centre. Every function of a student starts here.
+ *
+ * It locks the mission against changes before it reads the key, so an answer
+ * is never graded with a text the student did not see. There is no
+ * transaction on purpose: a whole class opens the same mission at the same
+ * moment, and would wait for each other. "started" never goes back to false,
+ * and replaceContent reads it in its transaction, so the order is still clear.
  */
-export async function requireAssignment(t, uid, missionId) {
+async function openMission(uid, missionId) {
   const db = getFirestore();
-  const [copy, mission, key] = await t.getAll(
-    db.doc(`class_assignments/${missionId}_${uid}`),
-    db.doc(`class_missions/${missionId}`),
-    db.doc(`class_mission_keys/${missionId}`),
+  const copyRef = db.doc(`class_assignments/${missionId}_${uid}`);
+  const classId = (await copyRef.get()).get('classId');
+  if (!classId) throw refuse('notAllowed', 'No such mission', 'permission-denied');
+  const memberRef = db.doc(`class_members/${classId}_${uid}`);
+  const [copy, member, found, mission] = await db.getAll(
+    copyRef, memberRef, db.doc(`classes/${classId}`), db.doc(`class_missions/${missionId}`),
   );
-  if (!copy.exists) throw refuse('notAllowed', 'No such mission', 'permission-denied');
-  const classId = copy.get('classId');
-  const [member, found] = await t.getAll(db.doc(`class_members/${classId}_${uid}`), db.doc(`classes/${classId}`));
-  if (member.get('status') !== 'active') throw refuse('notAllowed', 'No such mission', 'permission-denied');
-  if (copy.get('withdrawn')) throw refuse('missionWithdrawn', 'This mission was withdrawn');
+  checkCopy(copy, member);
   if (found.get('archived')) throw refuse('classArchived', 'This class is archived');
-  const centre = await t.get(db.doc(`centres/${found.get('centreId')}`));
+  const centre = await db.doc(`centres/${found.get('centreId')}`).get();
   if (centre.get('status') !== 'approved') throw refuse('centreNotApproved', 'This centre is not approved');
-  return { copy, mission, key, found };
+
+  if (!mission.get('started')) await mission.ref.update({ started: true });
+  const [key, current] = await db.getAll(db.doc(`class_mission_keys/${missionId}`), copyRef);
+  return { copyRef, memberRef, copy: current, mission, key, found };
 }
 
-/** Records the start, after which the teacher can no longer edit the mission. */
-function markStarted(t, { copy, mission }, now) {
-  if (!mission.get('started')) t.update(mission.ref, { started: true });
-  return copy.get('startedAt') ?? now;
+/** The copy again, for a change. It only locks rows of this one student. */
+async function lockCopy(t, { copyRef, memberRef }) {
+  const [copy, member] = await t.getAll(copyRef, memberRef);
+  checkCopy(copy, member);
+  return copy;
 }
 
 /** Records that a student opened a mission. */
 export async function startClassMission(uid, args) {
-  const missionId = idArg(args.missionId, 'missionId');
+  const work = await openMission(uid, idArg(args.missionId, 'missionId'));
   await getFirestore().runTransaction(async (t) => {
-    const work = await requireAssignment(t, uid, missionId);
-    if (work.copy.get('startedAt')) return;
-    t.update(work.copy.ref, { startedAt: markStarted(t, work, Timestamp.now()) });
+    const copy = await lockCopy(t, work);
+    if (!copy.get('startedAt')) t.update(copy.ref, { startedAt: Timestamp.now() });
   });
 }
 
@@ -157,21 +178,21 @@ export async function answerClassMission(uid, args, generate) {
   // The server adds the mission and the user, so it cannot name another's.
   const attemptId = idArg(args.attemptId, 'attemptId');
   if (attemptId.length > 40) throw new HttpsError('invalid-argument', 'Bad attemptId');
-  const ref = db.doc(`class_attempts/${missionId}_${uid}_${attemptId}`);
+  const ref = attemptDoc(db, `${missionId}_${uid}_${attemptId}`);
   const activeSeconds = Math.min(MAX_ACTIVE_SECONDS, Math.max(0, Math.round(Number(args.activeSeconds)) || 0));
 
-  const open = async (t) => {
-    const work = await requireAssignment(t, uid, missionId);
-    const earlier = await t.get(ref);
+  const work = await openMission(uid, missionId);
+  /** The result of an earlier try to send this answer, if it arrived. */
+  const earlierResult = (earlier, copy) => {
     if (earlier.exists && (earlier.get('uid') !== uid || earlier.get('missionId') !== missionId)) {
       throw new HttpsError('invalid-argument', 'Bad attemptId');
     }
-    if (earlier.exists) return { ...work, result: toResult(earlier.data(), work.key) };
-    if (work.copy.get('solvedAt')) throw refuse('alreadySolved', 'This mission is solved');
-    return work;
+    if (earlier.exists) return toResult(earlier.data(), work.key);
+    if (copy.get('solvedAt')) throw refuse('alreadySolved', 'This mission is solved');
+    return null;
   };
-  const work = await db.runTransaction(open);
-  if (work.result) return work.result;
+  const earlier = earlierResult(await ref.get(), work.copy);
+  if (earlier) return earlier;
   const answer = answerArg(work.copy.get('type'), args.answer);
 
   const local = gradeLocally(work.copy.get('type'), work.key.data(), answer);
@@ -180,15 +201,17 @@ export async function answerClassMission(uid, args, generate) {
 
   return db.runTransaction(async (t) => {
     // Again, because the review took a while.
-    const current = await open(t);
-    if (current.result) return current.result;
-    const copy = current.copy.data();
-    const others = (await t.get(attemptsOf(db, missionId, uid))).docs.map((doc) => doc.data());
+    const found = await lockCopy(t, work);
+    const sent = earlierResult(await t.get(ref), found);
+    if (sent) return sent;
+    const copy = found.data();
+    if (copy.attemptIds.length >= MAX_ATTEMPTS) throw refuse('tooManyAttempts', 'Too many attempts on this mission');
+    const others = (await attemptsOn(t, copy)).map((doc) => doc.data());
     const isRewarded = verdict.correct && !copy.gaveUpAt && copy.xpGiven === 0;
     const reward = isRewarded ? await planXp(t, uid, copy.points) : { xp: 0, isXpCapped: false };
 
     const now = Timestamp.now();
-    const startedAt = markStarted(t, current, now);
+    const startedAt = copy.startedAt ?? now;
     const previous = others.reduce((last, { createdAt }) => Math.max(last, createdAt.toMillis()), startedAt.toMillis());
     const attempt = {
       classId: copy.classId,
@@ -213,12 +236,13 @@ export async function answerClassMission(uid, args, generate) {
     };
     const progress = {
       ...progressOf([...others, attempt], copy.gaveUpAt), startedAt, xpGiven: copy.xpGiven + reward.xp,
+      attemptIds: [...copy.attemptIds, ref.id],
     };
     t.create(ref, attempt);
-    t.update(current.copy.ref, progress);
+    t.update(found.ref, progress);
     saveStudentStats(t, { ...copy, ...progress });
     reward.give?.();
-    return toResult(attempt, current.key);
+    return toResult(attempt, work.key);
   });
 }
 
@@ -228,15 +252,16 @@ export async function answerClassMission(uid, args, generate) {
 export async function takeClassHint(uid, args) {
   const missionId = idArg(args.missionId, 'missionId');
   const { number } = args;
+  const work = await openMission(uid, missionId);
   return getFirestore().runTransaction(async (t) => {
-    const work = await requireAssignment(t, uid, missionId);
-    const { hintsUsed, solvedAt } = work.copy.data();
+    const copy = await lockCopy(t, work);
+    const { hintsUsed, solvedAt, startedAt } = copy.data();
     const hints = work.key.get('hints');
     if (!Number.isInteger(number) || number < 1 || number > Math.min(hints.length, hintsUsed + 1)) {
       throw new HttpsError('invalid-argument', 'Bad number');
     }
     if (number > hintsUsed && !solvedAt) {
-      t.update(work.copy.ref, { hintsUsed: number, startedAt: markStarted(t, work, Timestamp.now()) });
+      t.update(copy.ref, { hintsUsed: number, startedAt: startedAt ?? Timestamp.now() });
     }
     return { hints: hints.slice(0, number) };
   });
@@ -248,13 +273,14 @@ export async function takeClassHint(uid, args) {
  */
 export async function giveUpClassMission(uid, args) {
   const missionId = idArg(args.missionId, 'missionId');
+  const work = await openMission(uid, missionId);
   return getFirestore().runTransaction(async (t) => {
-    const work = await requireAssignment(t, uid, missionId);
-    const copy = work.copy.data();
+    const found = await lockCopy(t, work);
+    const copy = found.data();
     if (!copy.solvedAt && !copy.gaveUpAt) {
       const now = Timestamp.now();
-      const progress = { gaveUpAt: now, startedAt: markStarted(t, work, now) };
-      t.update(work.copy.ref, progress);
+      const progress = { gaveUpAt: now, startedAt: copy.startedAt ?? now };
+      t.update(found.ref, progress);
       saveStudentStats(t, { ...copy, ...progress });
     }
     const { solution, correctOptions, correctOrder, sampleSolution, explanation } = work.key.data();
@@ -268,7 +294,8 @@ export async function askClassTutor(uid, args, generate) {
   const question = textArg(args.question, 'question', 2000);
   const attempt = textArg(args.attempt, 'attempt');
   if (!question.trim()) throw new HttpsError('invalid-argument', 'The question is empty');
-  const { copy, found } = await db.runTransaction((t) => requireAssignment(t, uid, missionId));
+  const work = await openMission(uid, missionId);
+  const { copy, found } = work;
   const { classId, title, description, initialCode, options } = copy.data();
   await countClassAi('tutor', { classId, centreId: found.get('centreId'), uid });
   // The tutor does not get the solution, so it cannot be talked into giving it.
@@ -285,7 +312,7 @@ Question: ${data(question)}`,
   if (!response) throw new Error('No response');
   const ref = db.doc(`class_conversations/${missionId}_${uid}`);
   await db.runTransaction(async (t) => {
-    const work = await requireAssignment(t, uid, missionId);
+    const current = await lockCopy(t, work);
     const messages = (await t.get(ref)).get('messages') ?? [];
     t.set(ref, {
       classId,
@@ -294,8 +321,8 @@ Question: ${data(question)}`,
       messages: [...messages, { role: 'user', message: question }, { role: 'bot', message: response }]
         .slice(-MAX_MESSAGES),
     });
-    if (!work.copy.get('solvedAt')) {
-      t.update(work.copy.ref, { tutorUsed: true, startedAt: markStarted(t, work, Timestamp.now()) });
+    if (!current.get('solvedAt')) {
+      t.update(current.ref, { tutorUsed: true, startedAt: current.get('startedAt') ?? Timestamp.now() });
     }
   });
   return { response };
@@ -309,7 +336,7 @@ Question: ${data(question)}`,
  */
 export async function setAttemptVerdict(uid, args) {
   const db = getFirestore();
-  const ref = db.doc(`class_attempts/${idArg(args.attemptId, 'attemptId')}`);
+  const ref = attemptDoc(db, idArg(args.attemptId, 'attemptId'));
   if (typeof args.correct !== 'boolean') throw new HttpsError('invalid-argument', 'Bad correct');
   await db.runTransaction(async (t) => {
     const attempt = await t.get(ref);
@@ -321,7 +348,7 @@ export async function setAttemptVerdict(uid, args) {
     const copy = copyDoc.data();
     if (copy.withdrawn) throw refuse('missionWithdrawn', 'This mission was withdrawn');
     const teacherVerdict = args.correct === attempt.get('correct') ? null : args.correct;
-    const all = (await t.get(attemptsOf(db, missionId, student))).docs
+    const all = (await attemptsOn(t, copy))
       .map((doc) => (doc.id === ref.id ? { ...doc.data(), teacherVerdict } : doc.data()));
     const progress = progressOf(all, copy.gaveUpAt);
     const isRewarded = progress.solvedAt && copy.xpGiven === 0

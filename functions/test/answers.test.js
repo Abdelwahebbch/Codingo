@@ -266,6 +266,16 @@ test('many answers and recalculations at once end in the right totals', async ()
   assert.deepEqual((await row(`class_stats/${sessionId}`)).missions, before);
 });
 
+test('a whole class opens and answers the same mission at once', async () => {
+  const students = Array.from({ length: 25 }, (_, i) => `s${i}`);
+  await setUp([CHOICE], students);
+  await Promise.all(students.map((uid) => answers.startClassMission(uid, { missionId: ids.T })));
+  const results = await Promise.all(students.map((uid, i) => answer(uid, 'T', i % 5 ? '0 to 2' : '0 to 3')));
+  assert.equal(results.filter(({ correct }) => correct).length, 20);
+  await updateSessionStats(sessionId);
+  assert.deepEqual((await totals())[ids.T], [25, 20, 20]);
+});
+
 test('totals keep former students, and leave out withdrawn missions', async () => {
   await answer('sam', 'T', '0 to 3', 'a');
   await answer('sue', 'T', '0 to 2');
