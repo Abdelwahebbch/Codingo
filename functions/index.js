@@ -9,6 +9,7 @@ import { deleteUserAccount } from './src/account.js';
 import * as centres from './src/centres.js';
 import * as classAnswers from './src/class_answers.js';
 import * as classMissions from './src/class_missions.js';
+import { registerDevice as saveDevice, remindDueMissions } from './src/class_notifications.js';
 import { updateSessionStats } from './src/class_stats.js';
 import * as classes from './src/classes.js';
 import * as courses from './src/courses.js';
@@ -456,4 +457,12 @@ export const updateClassStats = onDocumentWritten(
 export const publishScheduledMissions = onSchedule('every 5 minutes', async () => {
   const published = await classMissions.publishDueMissions();
   if (published > 0) logger.info(`Published ${published} scheduled missions`);
+});
+
+/** Turns the notifications of the caller's phone on or off. */
+export const registerDevice = userCall(saveDevice);
+
+export const remindStudents = onSchedule('every 60 minutes', async () => {
+  const reminded = await remindDueMissions();
+  if (reminded > 0) logger.info(`Reminded students of ${reminded} missions`);
 });

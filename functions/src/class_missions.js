@@ -8,6 +8,7 @@ import { countClassAi } from './class_limits.js';
 import {
   classMissionRules, classMissionSchema, MISSION_TYPES, toClassMission,
 } from './class_mission_fields.js';
+import { notifyPublished } from './class_notifications.js';
 import { addMisconception, courseTextDoc, requireCourse } from './courses.js';
 import { removeFromStats } from './class_stats.js';
 import { runOnce } from './limits.js';
@@ -409,7 +410,7 @@ export async function publishClassMissions(uid, args) {
   }
   const changes = { targets, dueAt: plan.dueAt && Timestamp.fromMillis(plan.dueAt) };
 
-  let published = 0;
+  const published = [];
   for (const missionId of missionIds) {
     await db.runTransaction(async (t) => {
       const mission = await requireMission(t, uid, missionId);
@@ -427,9 +428,10 @@ export async function publishClassMissions(uid, args) {
         (await planPublication(t, mission, changes))();
       }
       return true;
-    }).then((isNew) => { if (isNew) published++; });
+    }).then((isNew) => { if (isNew) published.push(missionId); });
   }
-  return { published };
+  if (!isLater) await notifyPublished(published);
+  return { published: published.length };
 }
 
 /** Publishes the missions whose time has come. */
@@ -437,7 +439,7 @@ export async function publishDueMissions(now = Date.now()) {
   const db = getFirestore();
   const due = await db.collection('class_missions').where('status', '==', 'scheduled')
     .where('publishAt', '<=', Timestamp.fromMillis(now)).get();
-  let published = 0;
+  const published = [];
   for (const { ref } of due.docs) {
     try {
       const isNew = await db.runTransaction(async (t) => {
@@ -450,12 +452,13 @@ export async function publishDueMissions(now = Date.now()) {
         (await planPublication(t, mission, {}))();
         return true;
       });
-      if (isNew) published++;
+      if (isNew) published.push(ref.id);
     } catch (error) {
       logger.error(`Publishing ${ref.id} failed`, error);
     }
   }
-  return published;
+  await notifyPublished(published);
+  return published.length;
 }
 
 /** Takes a published mission back. It no longer counts anywhere. */
@@ -490,6 +493,7 @@ export async function copyClassMission(uid, args) {
       publishAt: null,
       publishedAt: null,
       dueAt: null,
+      reminded: false,
       replaces: missionId,
       createdAt: FieldValue.serverTimestamp(),
     });

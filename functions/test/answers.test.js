@@ -5,8 +5,9 @@ import { beforeEach, test } from 'node:test';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 
-const [centres, classes, missions, answers, { updateSessionStats }] = await Promise.all([
+const [centres, classes, missions, answers, { updateSessionStats }, notifications] = await Promise.all([
   '../src/centres.js', '../src/classes.js', '../src/class_missions.js', '../src/class_answers.js', '../src/class_stats.js',
+  '../src/class_notifications.js',
 ].map((path) => import(path)));
 
 initializeApp({ projectId: 'demo-answers' });
@@ -294,4 +295,73 @@ test('totals keep former students, and leave out withdrawn missions', async () =
   await updateSessionStats(sessionId);
   assert.deepEqual(Object.keys(await totals()), [ids.Code]);
   await assert.rejects(answer('sue', 'T', '0 to 2'), refusedFor('missionWithdrawn'));
+});
+
+/** Collects messages instead of sending them. */
+const collector = () => {
+  const sent = [];
+  return { sent, send: async (uids, { title, body }) => sent.push(`${[...uids].sort()} ${title}: ${body}`) };
+};
+
+test('students hear once about new missions, only about their own', async () => {
+  await setUp([CHOICE, CODE, { ...CHOICE, title: 'For Sam' }]);
+  await db.doc(`class_missions/${ids['For Sam']}`).update({ targets: ['sam'] });
+  await classes.leaveClass('sue', { classId });
+  await classes.joinClass('zoe', { code, name: 'zoe' });
+  const { sent, send } = collector();
+  await notifications.notifyPublished(Object.values(ids), send);
+  assert.deepEqual(sent, ['sam K: 3 new missions', 'zoe K: 2 new missions']);
+  // The missions are published, whatever happens to the messages.
+  await notifications.notifyPublished(Object.values(ids), async () => { throw new Error('down'); });
+});
+
+test('a reminder once, by day, for unfinished missions', async () => {
+  const at = (iso) => new Date(iso);
+  await Promise.all(Object.values(ids).map((id) => db.doc(`class_missions/${id}`)
+    .update({ dueAt: at('2030-05-10T22:59:00Z'), publishedAt: at('2030-05-08T09:00:00Z') })));
+  await answer('sam', 'T', '0 to 2');
+  await answers.giveUpClassMission('sue', { missionId: ids.T });
+  await answers.giveUpClassMission('sue', { missionId: ids.Code });
+  const { sent, send } = collector();
+  const remind = (iso) => notifications.remindDueMissions(Date.parse(iso), send);
+  assert.equal(await remind('2030-05-09T20:00:00Z'), 0, 'too early');
+  assert.equal(await remind('2030-05-09T23:30:00Z'), 0, 'at night');
+  await db.doc(`classes/${classId}`).update({ archived: true });
+  assert.equal(await remind('2030-05-10T09:00:00Z'), 0, 'archived');
+  await db.doc(`classes/${classId}`).update({ archived: false });
+  await Promise.all([remind('2030-05-10T09:00:00Z'), remind('2030-05-10T09:00:00Z')]);
+  assert.deepEqual(sent, ['sam K: 1 mission is due in less than 24 hours']);
+  assert.equal(await remind('2030-05-10T10:00:00Z'), 0, 'reminded already');
+});
+
+test('no reminder right after the publication', async () => {
+  await db.doc(`class_missions/${ids.T}`)
+    .update({ dueAt: new Date('2030-05-10T18:00:00Z'), publishedAt: new Date('2030-05-10T08:00:00Z') });
+  const { sent, send } = collector();
+  assert.equal(await notifications.remindDueMissions(Date.parse('2030-05-10T09:00:00Z'), send), 0);
+  assert.equal(await notifications.remindDueMissions(Date.parse('2030-05-10T14:00:00Z'), send), 1);
+  assert.equal(sent.length, 1);
+});
+
+test('a phone belongs to who uses it now, and dead phones are forgotten', async () => {
+  const [phone, gone] = ['a', 'b'].map((c) => c.repeat(30));
+  await notifications.registerDevice('sam', { token: phone, enabled: true });
+  await notifications.registerDevice('sue', { token: phone, enabled: true });
+  await notifications.registerDevice('sam', { token: phone, enabled: false });
+  assert.equal((await row(`user_devices/${phone}`)).userId, 'sue');
+  await assert.rejects(notifications.registerDevice('sam', { token: 'a/b', enabled: true }), { code: 'invalid-argument' });
+
+  await notifications.registerDevice('sue', { token: gone, enabled: true });
+  const calls = [];
+  await notifications.sendPush(['sue', 'sam'], { title: 'K', body: 'B', classId }, {
+    sendEachForMulticast: async (message) => {
+      calls.push(message);
+      return { responses: message.tokens.map((token) => (token === gone
+        ? { error: { code: 'messaging/registration-token-not-registered' } } : { success: true })) };
+    },
+  });
+  assert.deepEqual([calls.length, calls[0].tokens.sort(), calls[0].data], [1, [phone, gone], { classId }]);
+  assert.deepEqual((await all('user_devices')).map(({ id }) => id), [phone]);
+  await notifications.registerDevice('sue', { token: phone, enabled: false });
+  assert.equal((await all('user_devices')).length, 0);
 });
