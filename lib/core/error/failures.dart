@@ -32,6 +32,13 @@ class NetworkFailure extends Failure {
   const NetworkFailure([super.message = 'No internet connection']);
 }
 
+/// The backend refused, for a [reason] it names, such as `alreadySolved`.
+class RefusedFailure extends Failure {
+  const RefusedFailure(this.reason, [super.message = 'Refused']);
+
+  final String reason;
+}
+
 /// Any other backend error.
 class ServerFailure extends Failure {
   const ServerFailure([super.message = 'Server error']);

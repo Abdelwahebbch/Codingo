@@ -5,6 +5,7 @@ import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
 import 'package:pfe_test/features/auth/presentation/utils/post_sign_in_navigation.dart';
 import 'package:pfe_test/features/auth/presentation/widgets/auth_widgets.dart';
+import 'package:pfe_test/features/classes/presentation/providers/classes_provider.dart';
 import 'package:pfe_test/features/auth/presentation/widgets/forgot_password_dialog.dart';
 import 'package:pfe_test/features/auth/presentation/widgets/google_sign_in_button.dart';
 import 'package:provider/provider.dart';
@@ -108,8 +109,12 @@ class _LoginScreenState extends State<LoginScreen> {
         step(Text('Welcome back',
             textAlign: TextAlign.center, style: textTheme.headlineMedium)),
         const SizedBox(height: 6),
-        step(Text('Sign in to continue your coding journey',
-            textAlign: TextAlign.center, style: textTheme.bodyMedium)),
+        step(Text(
+            context.select<ClassesProvider, bool>((c) => c.isJoiningByLink)
+                ? 'Sign in or sign up to join your class'
+                : 'Sign in to continue your coding journey',
+            textAlign: TextAlign.center,
+            style: textTheme.bodyMedium)),
         const SizedBox(height: 32),
         step(AuthTextField(
           controller: _emailController,

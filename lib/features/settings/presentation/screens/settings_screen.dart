@@ -5,6 +5,7 @@ import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
 import 'package:pfe_test/features/auth/presentation/screens/login_screen.dart';
 import 'package:pfe_test/features/auth/presentation/widgets/delete_account_dialog.dart';
+import 'package:pfe_test/features/classes/presentation/providers/classes_provider.dart';
 import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
 import 'package:pfe_test/features/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:pfe_test/features/settings/presentation/screens/edit_prog_lang_screen.dart';
@@ -49,12 +50,21 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _deleteAccount(BuildContext context) async {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final classes = context.read<ClassesProvider>();
+    final userId = context.read<AuthProvider>().currentUser?.id;
+    // Without an answer the deletion goes on: it is the player's right.
+    final isInCentre = await classes
+        .isInCentre()
+        .timeout(const Duration(seconds: 5))
+        .catchError((Object _) => false);
+    if (!context.mounted) return;
     final deleted = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const DeleteAccountDialog(),
+      builder: (_) => DeleteAccountDialog(isInCentre: isInCentre),
     );
     if (deleted != true) return;
+    if (userId != null) await classes.forgetAccount(userId);
     navigator.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (route) => false,
@@ -134,24 +144,7 @@ class SettingsScreen extends StatelessWidget {
           ])),
           step(const _SectionLabel('PREFERENCES')),
           step(_Group(children: [
-            _SettingTile(
-              icon: Icons.notifications_none_rounded,
-              color: AppTheme.warningColor,
-              title: 'Push notifications',
-              subtitle: 'Get mission reminders',
-              trailing: Switch(
-                value: true,
-                onChanged: (_) => showDialog(
-                  context: context,
-                  builder: (_) => const AlertDialog(
-                    icon: Icon(Icons.construction_rounded),
-                    title: Text('Coming soon'),
-                    content: Text(
-                        'This feature is not yet available. It will be released in a future update.'),
-                  ),
-                ),
-              ),
-            ),
+            const _NotificationsTile(),
             _SettingTile(
               icon: isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
               color: const Color(0xFFA855F7),
@@ -208,6 +201,68 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Turns the notifications about class missions on and off.
+class _NotificationsTile extends StatefulWidget {
+  const _NotificationsTile();
+
+  @override
+  State<_NotificationsTile> createState() => _NotificationsTileState();
+}
+
+class _NotificationsTileState extends State<_NotificationsTile> {
+  bool _isOn = false;
+  bool _isBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<ClassesProvider>().areNotificationsOn().then((isOn) {
+      if (mounted) setState(() => _isOn = isOn);
+    }, onError: (Object e) => debugPrint('Settings - notifications: $e'));
+  }
+
+  Future<void> _change(bool wanted) async {
+    if (_isBusy) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final before = _isOn;
+    setState(() {
+      _isOn = wanted;
+      _isBusy = true;
+    });
+    var isOn = before;
+    String? problem;
+    try {
+      isOn = await context.read<ClassesProvider>().setNotifications(wanted);
+      if (wanted && !isOn) {
+        problem = 'Allow notifications for Codingo in the Android settings.';
+      }
+    } catch (e) {
+      debugPrint('Settings - notifications: $e');
+      problem = 'This could not be changed. Check your connection.';
+    }
+    if (problem != null) {
+      messenger.showSnackBar(SnackBar(content: Text(problem)));
+    }
+    if (!mounted) return;
+    setState(() {
+      _isOn = isOn;
+      _isBusy = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingTile(
+      icon: Icons.notifications_none_rounded,
+      color: AppTheme.primaryColor,
+      title: 'Class notifications',
+      subtitle: 'New missions and due dates',
+      onTap: () => _change(!_isOn),
+      trailing: Switch(value: _isOn, onChanged: _change),
     );
   }
 }

@@ -8,11 +8,19 @@ import 'package:pfe_test/core/cache/cache_manager.dart';
 import 'package:pfe_test/core/cache/cache_store.dart';
 import 'package:pfe_test/core/network/cloud_functions_client.dart';
 import 'package:pfe_test/core/network/firestore_database.dart';
+import 'package:pfe_test/core/services/notifications.dart';
+import 'package:pfe_test/core/services/push_notifications_service.dart';
 import 'package:pfe_test/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:pfe_test/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:pfe_test/features/auth/domain/repositories/auth_repository.dart';
 import 'package:pfe_test/features/auth/domain/usecases/auth_usecases.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
+import 'package:pfe_test/features/classes/data/datasources/classes_remote_data_source.dart';
+import 'package:pfe_test/features/classes/data/datasources/pending_answers_local_data_source.dart';
+import 'package:pfe_test/features/classes/data/repositories/classes_repository_impl.dart';
+import 'package:pfe_test/features/classes/domain/repositories/classes_repository.dart';
+import 'package:pfe_test/features/classes/domain/usecases/classes_usecases.dart';
+import 'package:pfe_test/features/classes/presentation/providers/classes_provider.dart';
 import 'package:pfe_test/features/learning_path/data/datasources/learning_path_remote_data_source.dart';
 import 'package:pfe_test/features/learning_path/data/datasources/learning_resources_local_data_source.dart';
 import 'package:pfe_test/features/learning_path/data/repositories/learning_path_repository_impl.dart';
@@ -71,6 +79,7 @@ void _core() {
     ..registerLazySingleton(
         () => FirestoreDatabase(FirebaseFirestore.instance, sl()))
     ..registerLazySingleton(CloudFunctionsClient.new)
+    ..registerLazySingleton<Notifications>(() => PushNotificationsService(sl()))
     ..registerLazySingleton(AdService.new);
 }
 
@@ -87,6 +96,8 @@ void _dataSources() {
     ..registerLazySingleton(() => LearningPathRemoteDataSource(sl(), sl()))
     ..registerLazySingleton(() => const LearningResourcesLocalDataSource())
     ..registerLazySingleton(() => PartyRemoteDataSource(sl(), sl()))
+    ..registerLazySingleton(() => ClassesRemoteDataSource(sl(), sl()))
+    ..registerLazySingleton(PendingAnswersLocalDataSource.new)
     ..registerLazySingleton(() => FeedbackRemoteDataSource(sl()));
 }
 
@@ -107,6 +118,10 @@ void _repositories() {
     ..registerLazySingleton<LearningResourcesRepository>(
         () => LearningResourcesRepositoryImpl(sl()))
     ..registerLazySingleton<PartyRepository>(() => PartyRepositoryImpl(sl()))
+    ..registerLazySingleton<ClassesRepository>(
+        () => ClassesRepositoryImpl(sl()))
+    ..registerLazySingleton<PendingAnswersRepository>(
+        () => PendingAnswersRepositoryImpl(sl(), sl()))
     ..registerLazySingleton<FeedbackRepository>(
         () => FeedbackRepositoryImpl(sl()));
 }
@@ -163,6 +178,11 @@ void _useCases() {
     ..registerLazySingleton(() => SavePartyHistory(sl()))
     ..registerLazySingleton(() => GetPublicParties(sl()))
     ..registerLazySingleton(() => WatchParties(sl()))
+    // classes
+    ..registerLazySingleton(() => WatchClasses(sl()))
+    ..registerLazySingleton(() => ManageMembership(sl()))
+    ..registerLazySingleton(() => GetClassHelp(sl()))
+    ..registerLazySingleton(() => SendClassAnswer(sl(), sl()))
     // settings
     ..registerLazySingleton(() => SendFeedback(sl()));
 }
@@ -218,6 +238,15 @@ void _providers() {
           savePartyHistory: sl(),
           getPublicParties: sl(),
           watchParties: sl(),
+        ))
+    ..registerLazySingleton(() => ClassesProvider(
+          authProvider: sl(),
+          watchClasses: sl(),
+          membership: sl(),
+          help: sl(),
+          sendAnswer: sl(),
+          notifications: sl(),
+          onXpEarned: (xp) => sl<ProgressProvider>().showEarnedXp(xp),
         ))
     ..registerLazySingleton(
         () => FeedbackProvider(authProvider: sl(), sendFeedback: sl()));

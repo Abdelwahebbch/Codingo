@@ -8,7 +8,11 @@ import 'package:provider/provider.dart';
 /// Explains what is lost, confirms who the user is and deletes the account.
 /// Closes with `true` once it is deleted.
 class DeleteAccountDialog extends StatefulWidget {
-  const DeleteAccountDialog({super.key});
+  const DeleteAccountDialog({super.key, this.isInCentre = false});
+
+  /// They teach or manage a training centre, which only the website can hand
+  /// over to someone.
+  final bool isInCentre;
 
   @override
   State<DeleteAccountDialog> createState() => _DeleteAccountDialogState();
@@ -80,6 +84,16 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
           children: [
             const Text('This permanently deletes your profile, XP, badges, '
                 'missions and learning path. It cannot be undone.'),
+            if (widget.isInCentre) ...[
+              const SizedBox(height: 12),
+              Text(
+                  'You belong to a training centre as a teacher. Delete your '
+                  'account on the Codingo website instead to choose who takes '
+                  'over. If nobody is left, its classes are deleted after 30 '
+                  'days.',
+                  style: textTheme.bodyMedium
+                      ?.copyWith(color: AppTheme.errorColor)),
+            ],
             const SizedBox(height: 16),
             if (_hasPassword)
               AuthTextField(

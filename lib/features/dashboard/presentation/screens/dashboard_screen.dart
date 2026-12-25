@@ -5,6 +5,10 @@ import 'package:pfe_test/core/presentation/animations/pressable.dart';
 import 'package:pfe_test/core/presentation/widgets/app_widgets.dart';
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
+import 'package:pfe_test/features/classes/presentation/providers/classes_provider.dart';
+import 'package:pfe_test/features/classes/presentation/screens/class_screen.dart';
+import 'package:pfe_test/features/classes/presentation/screens/join_class_screen.dart';
+import 'package:pfe_test/features/classes/presentation/widgets/classes_card.dart';
 import 'package:pfe_test/features/missions/presentation/widgets/mission_tile.dart';
 import 'package:pfe_test/features/party/presentation/screens/party_home_screen.dart';
 import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
@@ -29,9 +33,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// back to it is instant and keeps its scroll position.
   final _opened = {0};
 
+  late final ClassesProvider _classes = context.read<ClassesProvider>();
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _classes.onResumed);
+    _classes.addListener(_openDestination);
+    _openDestination();
     final progress = context.read<ProgressProvider>();
     final badges = List.of(progress.progress.showingBadges);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -41,6 +51,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
         await showBadgeUnlocked(context, badge);
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _classes.removeListener(_openDestination);
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Opens what a link or a notification asked for. The player is signed in
+  /// and past the onboarding once the dashboard shows.
+  void _openDestination() {
+    final destination = _classes.takeDestination();
+    if (destination == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => switch (destination) {
+                    JoinDestination(:final code) => JoinClassScreen(code: code),
+                    ClassPageDestination(:final classId) =>
+                      ClassScreen(classId: classId),
+                  }));
+    });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   @override
@@ -212,6 +248,11 @@ class DashboardHome extends StatelessWidget {
                 FadeSlideIn(
                   delay: const Duration(milliseconds: 40),
                   child: ProgressCard(user: user),
+                ),
+                const SizedBox(height: 16),
+                const FadeSlideIn(
+                  delay: Duration(milliseconds: 60),
+                  child: ClassesCard(),
                 ),
                 const SizedBox(height: 28),
                 FadeSlideIn(

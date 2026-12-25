@@ -242,6 +242,12 @@ class ProgressProvider extends ChangeNotifier {
     await future;
   }
 
+  /// Shows XP that the server has already given, for a class mission.
+  void showEarnedXp(int xp) {
+    progress.experience += xp;
+    notifyListeners();
+  }
+
   Future<void> updateProfile(
       String imagePath, String userName, String bio) async {
     await _updateProfile(UpdateProfileParams(

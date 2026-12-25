@@ -4,6 +4,7 @@ import 'package:get_it/get_it.dart';
 import 'package:pfe_test/features/auth/domain/entities/app_user.dart';
 import 'package:pfe_test/features/auth/domain/repositories/auth_repository.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
+import 'package:pfe_test/features/classes/presentation/providers/classes_provider.dart';
 import 'package:pfe_test/features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'package:pfe_test/features/learning_path/domain/entities/learning_path.dart';
 import 'package:pfe_test/features/missions/domain/entities/mission.dart';
@@ -96,10 +97,12 @@ void main() {
                 const UserGoals(answers: {'journey': 'explorer'}, rate: 2.5),
           paths: _SlowPaths(),
         ));
+    sl.registerLazySingleton(() => testClassesProvider(sl<AuthProvider>()));
   });
 
   tearDown(() {
     GetIt.instance
+      ..unregister<ClassesProvider>()
       ..unregister<AuthProvider>()
       ..unregister<ProgressProvider>();
   });

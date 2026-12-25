@@ -11,6 +11,7 @@ import 'package:pfe_test/features/profile/presentation/providers/progress_provid
 import 'package:pfe_test/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 
+/// The tutor for the player's own missions. A question costs one point.
 class AITutorChat extends StatefulWidget {
   final Mission mission;
   final ScrollController scrollController;
@@ -23,22 +24,98 @@ class AITutorChat extends StatefulWidget {
 }
 
 class _AITutorChatState extends State<AITutorChat> {
-  final List<ChatMessage> _messages = [
-    const ChatMessage(role: "bot", message: "What can I help with?")
+  /// The daily mission whose conversation is stored.
+  late final Mission _mission = context
+          .read<ProgressProvider>()
+          .progress
+          .missionById(widget.mission.id) ??
+      widget.mission;
+
+  @override
+  Widget build(BuildContext context) {
+    final points =
+        context.select<ProgressProvider, int>((p) => p.progress.totalPoints);
+    return TutorChat(
+      history: _mission.conversation,
+      scrollController: widget.scrollController,
+      trailing: Pill(
+          label: '$points 💎',
+          color: points > 0 ? AppTheme.accentColor : AppTheme.errorColor),
+      canAsk: _hasPoints,
+      onAsk: (question) =>
+          context.read<ProgressProvider>().askTutor(widget.mission, question),
+      onAnswered: _save,
+    );
+  }
+
+  bool _hasPoints() {
+    if (context.read<ProgressProvider>().progress.totalPoints > 0) return true;
+    showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+              icon: const Icon(Icons.diamond_outlined,
+                  color: AppTheme.accentColor),
+              title: const Text("Out of AI points"),
+              content: const Text("Keep playing to earn more points ;)"),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text("Got it"))
+              ],
+            ));
+    return false;
+  }
+
+  Future<void> _save(String question, String answer) async {
+    final dataProvider = context.read<ProgressProvider>();
+    try {
+      await dataProvider.updateMissionAiPoints(widget.mission.id);
+      await dataProvider.addToConversation(_mission, "user", question);
+      await dataProvider.addToConversation(_mission, "bot", answer);
+    } catch (e) {
+      debugPrint('AITutorChat - saving the conversation failed: $e');
+    }
+  }
+}
+
+/// A conversation with the AI tutor.
+class TutorChat extends StatefulWidget {
+  const TutorChat({
+    super.key,
+    required this.history,
+    required this.scrollController,
+    required this.onAsk,
+    this.onAnswered,
+    this.canAsk,
+    this.errorText,
+    this.trailing,
+  });
+
+  final List<ChatMessage> history;
+  final ScrollController scrollController;
+  final Future<String> Function(String question) onAsk;
+  final void Function(String question, String answer)? onAnswered;
+
+  /// Asked before each question; explains itself when it refuses.
+  final bool Function()? canAsk;
+  final String Function(Object error)? errorText;
+  final Widget? trailing;
+
+  @override
+  State<TutorChat> createState() => _TutorChatState();
+}
+
+class _TutorChatState extends State<TutorChat> {
+  late final List<ChatMessage> _messages = [
+    const ChatMessage(role: "bot", message: "What can I help with?"),
+    ...widget.history,
   ];
   final TextEditingController _messageController = TextEditingController();
-
-  /// The daily mission whose conversation is stored.
-  late final Mission _mission;
   bool isSending = false;
 
   @override
   void initState() {
     super.initState();
-    final progress =
-        Provider.of<ProgressProvider>(context, listen: false).progress;
-    _mission = progress.missionById(widget.mission.id) ?? widget.mission;
-    _messages.addAll(_mission.conversation);
     _scrollToBottom();
   }
 
@@ -56,8 +133,6 @@ class _AITutorChatState extends State<AITutorChat> {
 
   @override
   Widget build(BuildContext context) {
-    final points =
-        context.select<ProgressProvider, int>((p) => p.progress.totalPoints);
     return Column(
       children: [
         Padding(
@@ -97,11 +172,7 @@ class _AITutorChatState extends State<AITutorChat> {
                       ],
                     ),
                   ),
-                  Pill(
-                      label: '$points 💎',
-                      color: points > 0
-                          ? AppTheme.accentColor
-                          : AppTheme.errorColor),
+                  if (widget.trailing != null) widget.trailing!,
                   IconButton(
                       tooltip: 'Close',
                       icon: const Icon(Icons.close_rounded),
@@ -246,22 +317,8 @@ class _AITutorChatState extends State<AITutorChat> {
   static const _thinking = 'Thinking ...';
 
   void _sendMessage() async {
-    final dataProvider = Provider.of<ProgressProvider>(context, listen: false);
-    if (dataProvider.progress.totalPoints <= 0) {
+    if (!(widget.canAsk?.call() ?? true)) {
       setState(() => isSending = false);
-      showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-                icon: const Icon(Icons.diamond_outlined,
-                    color: AppTheme.accentColor),
-                title: const Text("Out of AI points"),
-                content: const Text("Keep playing to earn more points ;)"),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text("Got it"))
-                ],
-              ));
       return;
     }
     final question = _messageController.text.trim();
@@ -277,15 +334,16 @@ class _AITutorChatState extends State<AITutorChat> {
     _scrollToBottom();
     final String answer;
     try {
-      answer = await dataProvider.askTutor(widget.mission, question);
+      answer = await widget.onAsk(question);
     } catch (e) {
-      debugPrint('AITutorChat - ask failed: $e');
+      debugPrint('TutorChat - ask failed: $e');
       if (!mounted) return;
       setState(() {
         _messages.removeLast();
-        _messages.add(const ChatMessage(
+        _messages.add(ChatMessage(
             role: "bot",
-            message: "Sorry, I couldn't answer right now. Please try again."));
+            message: widget.errorText?.call(e) ??
+                "Sorry, I couldn't answer right now. Please try again."));
         isSending = false;
       });
       _scrollToBottom();
@@ -298,13 +356,7 @@ class _AITutorChatState extends State<AITutorChat> {
       isSending = false;
     });
     _scrollToBottom();
-    try {
-      await dataProvider.updateMissionAiPoints(widget.mission.id);
-      await dataProvider.addToConversation(_mission, "user", question);
-      await dataProvider.addToConversation(_mission, "bot", answer);
-    } catch (e) {
-      debugPrint('AITutorChat - saving the conversation failed: $e');
-    }
+    widget.onAnswered?.call(question, answer);
   }
 
   void _scrollToBottom() {

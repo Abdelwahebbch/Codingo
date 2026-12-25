@@ -14,6 +14,12 @@ abstract final class Tables {
   static const String partyHistory = 'party_history';
   static const String quizzes = 'quizzes';
   static const String feedbacks = 'feedbacks';
+  static const String centreMembers = 'centre_members';
+  static const String classes = 'classes';
+  static const String classMembers = 'class_members';
+  static const String classSessions = 'class_sessions';
+  static const String classAssignments = 'class_assignments';
+  static const String classConversations = 'class_conversations';
 }
 
 /// Cloud Functions, implemented in `functions/index.js`.
@@ -34,4 +40,13 @@ abstract final class CloudFunctions {
   static const String answerPartyQuestion = 'answerPartyQuestion';
   static const String finishPartyGame = 'finishPartyGame';
   static const String deleteAccount = 'deleteAccount';
+  static const String previewClass = 'previewClass';
+  static const String joinClass = 'joinClass';
+  static const String leaveClass = 'leaveClass';
+  static const String startClassMission = 'startClassMission';
+  static const String answerClassMission = 'answerClassMission';
+  static const String takeClassHint = 'takeClassHint';
+  static const String giveUpClassMission = 'giveUpClassMission';
+  static const String askClassTutor = 'askClassTutor';
+  static const String registerDevice = 'registerDevice';
 }

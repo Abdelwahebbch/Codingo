@@ -65,6 +65,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => ThemeManager()),
         ChangeNotifierProvider.value(value: auth),
         ChangeNotifierProvider(create: (_) => testProgressProvider(auth)),
+        ChangeNotifierProvider(create: (_) => testClassesProvider(auth)),
       ],
       child: MaterialApp(theme: AppTheme.darkTheme, home: home),
     ));

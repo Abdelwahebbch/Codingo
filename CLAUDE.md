@@ -33,7 +33,7 @@ firebase deploy
 
 `flutter analyze` already reports about 60 `info` deprecations (mostly `package:flutter/material.dart` → `material_ui`), so look for anything beyond those.
 
-End-to-end tests (`integration_test/firebase_flow_test.dart`) run on an Android emulator against the Firebase emulators; the commands are at the top of the file. `functions/test/fake_gemini.js` stands in for Gemini on port 9090, but nothing in the repo points the functions at it. Debug builds use the emulators when given `--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`.
+End-to-end tests (`integration_test/firebase_flow_test.dart`) run on an Android emulator against the Firebase emulators; the commands are at the top of the file. `functions/test/fake_gemini.js` stands in for Gemini on port 9090; `npm run emulators` in Codingo-Web starts it and points the functions at it. Debug builds use the emulators when given `--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`. They then use the project `demo-codingo`, which shares its data with `npm run emulators`, `seed` and `dev:local` of Codingo-Web: the easiest way to try both clients together. Without the define, a debug build is on **production**.
 
 Building needs `android/app/google-services.json` (git-ignored). Release signing reads `android/key.properties`.
 
@@ -45,7 +45,15 @@ Building needs `android/app/google-services.json` (git-ignored). Release signing
 - Everything is registered by hand with get_it in `lib/injection_container.dart`: a new data source, repository, use case or provider must be added there. `ProgressProvider` and `PartyProvider` take each use case as a constructor argument, so `test/helpers/ui_harness.dart` and `providerFor` in `test/features/party/party_provider_test.dart` need the same change.
 - State is `ChangeNotifier` + `provider`. `AuthProvider` drives the session. `ProgressProvider` listens to it, loads everything through `LoadUserSession` on sign-in and clears on sign-out. It holds one mutable `UserProgress` that use cases update in place as they write to the backend.
 - `LoadUserSession` also decides onboarding: no profile or no goals means `isFirstLogin`. When no learning path exists it requests one in the background.
-- There is no router; screens use `Navigator` directly, starting from the splash screen.
+- There is no router; screens use `Navigator` directly, starting from the splash screen. A join link (`codingo://join/CODE`) or a tapped notification is kept in memory by `ClassesProvider` until `DashboardScreen` shows, so it survives signing in and the onboarding.
+
+### Classes
+
+- `ClassesProvider` watches the student's classes, sessions and missions live. The server grades class missions; `MissionScoring` is not used, and there are no ads.
+- When the rules refuse one listener (a student leaves or is removed), the others on the connection can go silent, at least on the emulators. `leave` therefore stops listening first, and any error starts all listeners again.
+- An answer is stored on the phone (`SendClassAnswer`) before it is sent, and removed only when the server has graded or finally refused it. It is resent with the same `attemptId`, so it counts once. There is at most one waiting answer per mission, and it survives a restart and signing out.
+- `ClassMissionScreen` shows an outcome whenever it arrives, also after an automatic resend.
+- `MissionChallenge`, `showMissionResult` and `TutorChat` are shared with the player's own missions.
 
 ### Data access and caching
 
@@ -67,7 +75,7 @@ Building needs `android/app/google-services.json` (git-ignored). Release signing
 
 ### Training centres
 
-Teachers work on the website (`src/teach` in Codingo-Web). Students join and play in this app, which does not have these screens yet; the consent text for joining is in `docs/class_consent.md`. Everything is server-authoritative: clients never write a `centre*` or `class*` row.
+Teachers work on the website (`src/teach` in Codingo-Web). Students join and play in this app (`lib/features/classes`, see below); the consent text is in `docs/class_consent.md` and `class_consent.dart`. Everything is server-authoritative: clients never write a `centre*` or `class*` row.
 
 - Roles are `centre_members/{centreId}_{uid}` rows, checked on every call by `requireClassTeacher` and its variants in `centres.js`: the class's teacher AND a current member of an approved centre. `firestore.rules` has the same check.
 - A mission exists three times: `class_missions` for teachers, `class_mission_keys` with the answer (server only), and `class_assignments/{missionId}_{uid}`, each student's copy with their progress. Nothing of the key may get into a copy. Once `started` is true, content and key never change.
@@ -76,6 +84,7 @@ Teachers work on the website (`src/teach` in Codingo-Web). Students join and pla
 - A whole class acts in the same second: a function of a student must only lock rows of that student, and must not run a query inside its transaction.
 - Totals (`class_stats/{sessionId}`) are always worked out again from the students' rows, never added to.
 - Class missions give XP (at most 300 a day) but change neither Elo nor badges. AI calls use `countClassAi`, not `countAiCall`. All limits are in `class_limits.js` and can be set as environment variables.
+- Notifications (`class_notifications.js`) go to the tokens that `registerDevice` stored: on publication, and once within 24 hours before the due date (`remindStudents`, hourly). With the emulators they are only logged.
 - A new table with a `classId` belongs in `CLASS_ROWS` (`classes.js`), and in `account.js` if it has a `uid`.
 
 Things that must change together:

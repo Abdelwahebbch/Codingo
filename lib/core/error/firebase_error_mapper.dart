@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:pfe_test/core/error/failures.dart';
 
@@ -32,6 +33,12 @@ bool isOfflineError(Object error) =>
 Failure mapFirebaseException(FirebaseException e) {
   final message = e.message ?? e.code;
   if (isOfflineError(e)) return NetworkFailure(message);
+  if (e is FirebaseFunctionsException) {
+    final details = e.details;
+    if (details is Map && details['reason'] is String) {
+      return RefusedFailure(details['reason'] as String, message);
+    }
+  }
   return switch (e.code) {
     'unauthenticated' ||
     'permission-denied' ||

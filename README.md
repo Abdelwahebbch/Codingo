@@ -62,4 +62,5 @@ L'application utilise Firebase Auth (e-mail et connexion Google native Android),
 - Suppression de compte : `firebase emulators:exec --only auth,firestore,storage --project demo-account "npm --prefix functions run test:account"`.
 - Parties multijoueur : `firebase emulators:exec --only firestore --project demo-party "npm --prefix functions run test:party"`
 - Centres de formation : `test:classes` et `test:answers` (`--only firestore`), `test:courses` (`--only firestore,storage`), avec les projets `demo-classes`, `demo-answers` et `demo-courses`.
+- Application et site ensemble, sans toucher à la production : `npm run emulators`, `npm run seed` et `npm run dev:local` dans Codingo-Web, puis ici `flutter run --dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`.
 - Bout en bout, avec les émulateurs Firebase : voir `integration_test/firebase_flow_test.dart`.

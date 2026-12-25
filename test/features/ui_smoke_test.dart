@@ -50,6 +50,7 @@ void main() {
             ChangeNotifierProvider.value(value: theme),
             ChangeNotifierProvider<AuthProvider>.value(value: auth),
             ChangeNotifierProvider(create: (_) => testProgressProvider(auth)),
+            ChangeNotifierProvider(create: (_) => testClassesProvider(auth)),
             ChangeNotifierProvider.value(value: party),
           ],
           child: MaterialApp(

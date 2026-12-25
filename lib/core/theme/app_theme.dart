@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Design tokens and the light/dark themes.
 class AppTheme {
@@ -127,6 +128,11 @@ class AppTheme {
       }),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
+        // Not guessed from the background, which has no colour.
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        ),
         foregroundColor: onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,

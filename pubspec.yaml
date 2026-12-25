@@ -32,6 +32,8 @@ dependencies:
   flutter_highlight: ^0.7.0
   cached_network_image: ^4.0.7
   google_mobile_ads: ^9.3.0
+  app_links: 7.2.2
+  mobile_scanner: 7.5.1
   
 dev_dependencies:
   integration_test:

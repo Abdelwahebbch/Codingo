@@ -1,7 +1,6 @@
 // Runs the app's data layer against the local Firebase emulators:
 //
-//   node functions/test/fake_gemini.js
-//   firebase emulators:start --only auth,firestore,functions,storage
+//   npm run emulators        (in Codingo-Web: project demo-codingo, with a fake Gemini)
 //   flutter test integration_test --dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2
 import 'dart:convert';
 import 'dart:io';

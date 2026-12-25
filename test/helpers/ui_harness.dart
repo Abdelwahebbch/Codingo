@@ -4,6 +4,8 @@ import 'package:pfe_test/core/ads/ad_service.dart';
 import 'package:pfe_test/features/auth/domain/repositories/auth_repository.dart';
 import 'package:pfe_test/features/auth/domain/usecases/auth_usecases.dart';
 import 'package:pfe_test/features/auth/presentation/providers/auth_provider.dart';
+import 'package:pfe_test/features/classes/domain/usecases/classes_usecases.dart';
+import 'package:pfe_test/features/classes/presentation/providers/classes_provider.dart';
 import 'package:pfe_test/features/learning_path/data/datasources/learning_resources_local_data_source.dart';
 import 'package:pfe_test/features/learning_path/data/repositories/learning_resources_repository_impl.dart';
 import 'package:pfe_test/features/learning_path/domain/entities/learning_path.dart';
@@ -24,6 +26,7 @@ import 'package:pfe_test/features/profile/domain/usecases/load_user_session.dart
 import 'package:pfe_test/features/profile/domain/usecases/profile_usecases.dart';
 import 'package:pfe_test/features/profile/presentation/providers/progress_provider.dart';
 
+import 'fake_classes.dart';
 import 'fakes.dart';
 
 /// Registers what screens read from the service locator: the local-only use
@@ -132,6 +135,27 @@ ProgressProvider testProgressProvider(AuthProvider auth,
     mission(id: 'c', type: MissionType.multipleChoice)..isSurrendered = true,
   ];
   return provider;
+}
+
+/// A [ClassesProvider] over in-memory fakes; without classes unless [classes]
+/// has some.
+ClassesProvider testClassesProvider(
+  AuthProvider auth, {
+  FakeClassesRepository? classes,
+  FakePendingAnswers? pending,
+  FakeNotifications? notifications,
+  void Function(int xp)? onXpEarned,
+}) {
+  final repo = classes ?? FakeClassesRepository();
+  return ClassesProvider(
+    authProvider: auth,
+    watchClasses: WatchClasses(repo),
+    membership: ManageMembership(repo),
+    help: GetClassHelp(repo),
+    sendAnswer: SendClassAnswer(repo, pending ?? FakePendingAnswers()),
+    notifications: notifications ?? FakeNotifications(),
+    onXpEarned: onXpEarned ?? (_) {},
+  );
 }
 
 /// Advances time frame by frame so animations can start and finish.

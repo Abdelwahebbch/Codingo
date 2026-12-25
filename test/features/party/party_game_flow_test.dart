@@ -47,6 +47,7 @@ void main() {
         ChangeNotifierProvider<AuthProvider>.value(value: auth),
         ChangeNotifierProvider<ProgressProvider>(
             create: (_) => testProgressProvider(auth)),
+        ChangeNotifierProvider(create: (_) => testClassesProvider(auth)),
         ChangeNotifierProvider.value(value: guest),
       ],
       child: MaterialApp(

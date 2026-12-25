@@ -16,6 +16,10 @@ class RealtimeRowEvent {
   final DbRow row;
 }
 
+/// All rows that match a query now. While [isLive] is false the server could
+/// not be reached, and [rows] may be empty or old.
+typedef LiveRows = ({List<DbRow> rows, bool isLive});
+
 /// One document: its id and its fields, with timestamps as ISO strings.
 class DbRow {
   const DbRow(this.id, this.data);
@@ -204,6 +208,21 @@ class FirestoreDatabase {
               DocumentChangeType.removed => RealtimeChangeType.delete,
             },
             _toRow(c.doc))));
+  }
+
+  /// Streams the whole list of rows matching [query] after every change.
+  Stream<LiveRows> watchList({
+    required String tableId,
+    required RowQuery query,
+  }) {
+    return query
+        .apply(_table(tableId))
+        // Otherwise an empty list seen offline would never be confirmed.
+        .snapshots(includeMetadataChanges: true)
+        .map((snapshot) => (
+              rows: snapshot.docs.map(_toRow).toList(),
+              isLive: !snapshot.metadata.isFromCache,
+            ));
   }
 
   /// Reads the row directly instead of through a query, because security
